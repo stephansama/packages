@@ -1,5 +1,11 @@
 # @stephansama/typed-templates
 
+## 1.1.9
+
+### Patch Changes
+
+- 4729a1f: Re-export `StandardSchemaV1` so consumers emitting declarations can export the result of `createHandlebarSchemaMap` / `createHandlebarSchemaSingleton` without a type annotation (fixes TS2883 under pnpm's strict layout)
+
 ## 1.1.8
 
 ### Patch Changes

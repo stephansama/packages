@@ -1,6 +1,7 @@
 import { cosmiconfig, getDefaultSearchPlaces, type Options } from "cosmiconfig";
 import deepmerge from "deepmerge";
 import * as toml from "smol-toml";
+import * as z from "zod";
 
 import type { Arguments } from "./arguments";
 
@@ -33,15 +34,24 @@ export async function loadConfig(arguments_: Partial<Arguments>) {
 		INFO("using default configuration");
 	}
 
-	arguments_ = removeFalsy(arguments_);
+	arguments_ = removeUnset(arguments_);
 
 	INFO("merging config with args", arguments_);
 
-	return configSchema.parse(
+	const result = configSchema.safeParse(
 		deepmerge((search?.config as object) || {}, arguments_, {
 			arrayMerge: (_, sourceArray) => sourceArray as unknown[],
 		}),
 	);
+
+	if (!result.success) {
+		const source = search?.filepath ?? "cli arguments";
+		throw new Error(
+			`invalid configuration in ${source}\n${z.prettifyError(result.error)}`,
+		);
+	}
+
+	return result.data;
 }
 
 export function loadToml(_filepath: string, content: string) {
@@ -61,19 +71,12 @@ function getSearchPlaces() {
 	];
 }
 
-function isEmpty(value: unknown) {
-	return !value || (Array.isArray(value) && value.length === 0);
-}
-
 /**
- * Drop falsy values and empty arrays so empty cli defaults do not override the
- * config file (truthy cli defaults still take precedence)
+ * Drop cli values that were not passed. Explicit values, including `false`, `0`
+ * and empty strings, override the config file
  */
-function removeFalsy(object: object) {
+function removeUnset(object: object) {
 	return Object.fromEntries(
-		// @ts-expect-error some sort of mismatch
-		Object.entries(object)
-			.map(([k, v]) => (isEmpty(v) ? false : [k, v]))
-			.filter(Boolean),
+		Object.entries(object).filter(([, value]) => value !== undefined),
 	);
 }

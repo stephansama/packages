@@ -27,7 +27,8 @@ const arguments_ = {
 	check: {
 		alias: "k",
 		default: false,
-		description: "Do not write to files. Only check for changes",
+		description:
+			"Do not write to files. Exit with code 1 when a file is out of date",
 		type: "boolean",
 	},
 	config: { alias: "c", description: "Path to config file", type: "string" },
@@ -71,10 +72,15 @@ function zodToYargs(): Omit<
 			(isBoolean && "boolean") ||
 			"string";
 
+		// no yargs default: zod applies defaults after merging, so an unset
+		// flag never overrides the config file
+		// @ts-expect-error STE-71
+		const defaultValue: unknown = value.def.defaultValue;
 		const options: Options = {
-			// @ts-expect-error STE-71
-			// eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-			default: value.def.defaultValue,
+			defaultDescription:
+				defaultValue === undefined
+					? undefined
+					: JSON.stringify(defaultValue),
 			type: yargType,
 		};
 

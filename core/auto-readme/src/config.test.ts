@@ -58,17 +58,22 @@ it("loads the default config", async () => {
 	expect(loaded?.defaultLanguage).toBe(defaultConfig?.defaultLanguage);
 });
 
-it("does not let empty cli arrays override the config file", async () => {
+it("only lets cli values that were passed override the config file", async () => {
 	searchMock.mock.mockResolvedValue({
-		config: { ignoreGlobs: ["examples/**"] },
+		config: { enablePrettier: false, ignoreGlobs: ["examples/**"] },
 		filepath: "",
 	});
 
-	await module.loadConfig({ i: [], ignoreGlobs: [], verbose: true });
+	await module.loadConfig({
+		enablePrettier: undefined,
+		enableToc: false,
+		ignoreGlobs: undefined,
+		verbose: true,
+	});
 
 	expect(mocks.deepmerge).toHaveBeenCalledWith(
-		{ ignoreGlobs: ["examples/**"] },
-		{ verbose: true },
+		{ enablePrettier: false, ignoreGlobs: ["examples/**"] },
+		{ enableToc: false, verbose: true },
 		expect.anything(),
 	);
 });

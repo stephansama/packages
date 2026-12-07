@@ -21,7 +21,7 @@ export declare const badgeDependencyTypeOptionsSchema: z.ZodDefault<z.ZodArray<z
   optionalDependencies: "optionalDependencies";
 }>>>;
 export declare const configSchema: z.ZodOptional<z.ZodObject<{
-  affectedRegexes: z.ZodArray<z.ZodString>;
+  affectedRegexes: z.ZodDefault<z.ZodArray<z.ZodString>>;
   badgeOptions: z.ZodDefault<z.ZodObject<{
     dependencyTypes: z.ZodDefault<z.ZodArray<z.ZodEnum<{
       dependencies: "dependencies";
@@ -35,7 +35,7 @@ export declare const configSchema: z.ZodOptional<z.ZodObject<{
       url: z.ZodString;
     }, z.core.$strip>>>;
   }, z.core.$strip>>;
-  collapseHeadings: z.ZodArray<z.ZodString>;
+  collapseHeadings: z.ZodDefault<z.ZodArray<z.ZodString>>;
   defaultLanguage: z.ZodDefault<z.ZodEnum<{
     JS: "JS";
     RS: "RS";

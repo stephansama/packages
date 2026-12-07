@@ -99,7 +99,10 @@ const badgeTemplateSchema = z
 	});
 
 const _configSchema = z.object({
-	affectedRegexes: z.array(z.string().trim()),
+	affectedRegexes: z.array(z.string().trim()).default([]).meta({
+		description:
+			"Extra regular expressions for staged files that should regenerate the nearest readme when running with --changes",
+	}),
 	badgeOptions: z
 		.object({
 			dependencyTypes: badgeDependencyTypeOptionsSchema,
@@ -111,7 +114,10 @@ const _configSchema = z.object({
 			/* eslint-disable-next-line unicorn/no-useless-undefined */
 			templates: badgeTemplateSchema.parse(undefined),
 		}),
-	collapseHeadings: z.array(z.string().trim()),
+	collapseHeadings: z.array(z.string().trim()).default([]).meta({
+		description:
+			"Markdown headings whose sections are wrapped in a collapsed details block",
+	}),
 	defaultLanguage: languageSchema.meta({
 		alias: "l",
 		description: "Default language to infer projects from",

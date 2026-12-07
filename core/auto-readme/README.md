@@ -308,7 +308,6 @@ _Default value:_ `'TABLE'`
 _Enum, one of the following possible values:_
 
 - `'JS'`
-- `'RS'`
 
 _Default value:_ `'JS'`
 

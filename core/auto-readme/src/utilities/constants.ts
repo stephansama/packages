@@ -25,7 +25,6 @@ export const IGNORED_GLOBS = ["**/node_modules/**"];
  */
 export const AFFECTED_FILE_MATCHES = [
 	/.*README\.md$/gi,
-	/.*Cargo\.toml$/gi,
 	/.*action\.ya?ml$/gi,
 	/.*package\.json$/gi,
 	/.*pnpm-workspace\.yaml$/gi,

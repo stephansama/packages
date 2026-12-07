@@ -35,8 +35,8 @@ it.each([
 		{ action: "ZOD", isStart: true, parameters: [`path="./schema.js"`] },
 	],
 	[
-		"<!-- RS-PKG-LIST start -->",
-		{ action: "PKG", format: "LIST", isStart: true, language: "RS" },
+		"<!-- JS-PKG-LIST start -->",
+		{ action: "PKG", format: "LIST", isStart: true, language: "JS" },
 	],
 	[
 		"<!-- JS-PKG-TABLE start -->",
@@ -95,6 +95,7 @@ it.each([
 	["<!-- PKG-TABEL start -->", /Invalid format "TABEL"/],
 	["<!-- JS-PKG-TABEL start -->", /Invalid format "TABEL"/],
 	["<!-- PY-PKG-LIST start -->", /Invalid language "PY"/],
+	["<!-- RS-PKG-LIST start -->", /Invalid language "RS"/],
 ])("throws a clear error for a malformed action comment %s", (input, error) => {
 	expect(() => module.parseComment(input)).toThrowError(error);
 });
@@ -148,7 +149,7 @@ it.each([
 	["PKG", true],
 	["PKG-LIST", true],
 	["JS-PKG-TABLE", true],
-	["RS-PKG-LIST", true],
+	["RS-PKG-LIST", false],
 	["JS-PKG", false],
 	["pkg", false],
 	["MYPKG", false],

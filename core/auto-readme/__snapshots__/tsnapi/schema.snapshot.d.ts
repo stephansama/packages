@@ -38,7 +38,6 @@ export declare const configSchema: z.ZodOptional<z.ZodObject<{
   collapseHeadings: z.ZodDefault<z.ZodArray<z.ZodString>>;
   defaultLanguage: z.ZodDefault<z.ZodEnum<{
     JS: "JS";
-    RS: "RS";
   }>>;
   disableEmojis: z.ZodDefault<z.ZodBoolean>;
   disableMarkdownHeadings: z.ZodDefault<z.ZodBoolean>;
@@ -99,6 +98,5 @@ export declare const formatsSchema: z.ZodDefault<z.ZodEnum<{
 }>>;
 export declare const languageSchema: z.ZodDefault<z.ZodEnum<{
   JS: "JS";
-  RS: "RS";
 }>>;
 // #endregion

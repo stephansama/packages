@@ -8,7 +8,7 @@ export const actionsSchema = z
 
 export const formatsSchema = z.enum(["LIST", "TABLE"]).default("TABLE");
 
-export const languageSchema = z.enum(["JS", "RS"]).default("JS");
+export const languageSchema = z.enum(["JS"]).default("JS");
 
 const headingsSchema = z
 	.enum([

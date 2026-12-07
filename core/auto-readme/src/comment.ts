@@ -1,4 +1,5 @@
 import type { Html, Root } from "mdast";
+import type * as z from "zod";
 
 import { commentMarker } from "mdast-comment-marker";
 
@@ -6,6 +7,9 @@ import { INFO } from "./log";
 import { actionsSchema, formatsSchema, languageSchema } from "./schema";
 
 const SEPARATOR = "-" as const;
+
+/** Whitespace separated words, where quoted sections may contain spaces */
+const parameterRegex = /(?:[^\s"']|"[^"]*"|'[^']*')+/g;
 
 export type AstComments = ReturnType<typeof loadAstComments>;
 
@@ -23,7 +27,8 @@ export function loadAstComments(root: Root) {
  */
 export function parseComment(comment: string) {
 	const input = trimComment(comment);
-	const [type, ...parameters] = input.split(" ");
+	// keep quoted values with spaces together: title="My schema"
+	const [type = "", ...parameters] = input.match(parameterRegex) ?? [];
 	const [first, second, third] = type.split(SEPARATOR);
 
 	INFO("parsing inputs", { first, second, third });
@@ -77,6 +82,18 @@ const markerKindRegex = /(?:^|\s)(start|end)$/;
 const actionLikeRegex = /^[A-Z][A-Z\d]*(?:-[A-Z\d]+)*$/;
 
 const whitespaceRegex = /\s+/;
+
+/**
+ * Exact marker names of an action, as accepted by {@link parseComment}: `PKG`,
+ * `PKG-LIST` or `JS-PKG-LIST`
+ */
+export function createZoneName(action: z.infer<typeof actionsSchema>) {
+	const languages = languageSchema.unwrap().options.join("|");
+	const formats = formatsSchema.unwrap().options.join("|");
+	return new RegExp(
+		`^(?:(?:${languages})-${action}-(?:${formats})|${action}(?:-(?:${formats}))?)$`,
+	);
+}
 
 /**
  * Find marker comments that would otherwise be silently ignored: unknown

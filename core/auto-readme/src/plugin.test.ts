@@ -214,6 +214,33 @@ it("ACTION: generates markdown table for TABLE format", async () => {
 	expect(result).toMatch(/\|.*\|/);
 });
 
+it("ACTION: leaves missing values empty instead of repeating the input name", async () => {
+	const data = [
+		{
+			action: "ACTION",
+			actionYaml: {
+				inputs: {
+					"dry-run": { description: "Skip changes", required: false },
+				},
+			},
+			parameters: [],
+		},
+	] as unknown as ActionData;
+
+	const config: Config = { ...defaultConfig, disableEmojis: true };
+	const result = await processMarkdown(withZone("ACTION"), config, data);
+	const row = result.split("\n").find((line) => line.startsWith("| dry-run"));
+
+	expect(row?.split("|").map((cell) => cell.trim())).toEqual([
+		"",
+		"dry-run",
+		"false",
+		"",
+		"Skip changes",
+		"",
+	]);
+});
+
 it("ACTION: generates list for LIST format", async () => {
 	const data = [
 		{
@@ -340,6 +367,38 @@ it("WORKSPACE: generates table with package names", async () => {
 	expect(result).toMatch(/\|.*\|/);
 });
 
+it("WORKSPACE: links packages relative to the readme, not the cwd", async () => {
+	const data = [
+		{
+			action: "WORKSPACE",
+			isPnpm: false,
+			parameters: [],
+			root: "/root",
+			workspaces: {
+				packages: [
+					{
+						dir: "/root/packages/my-pkg",
+						packageJson: { name: "my-pkg", version: "1.0.0" },
+					},
+				],
+				root: { dir: "/root", packageJson: {} },
+				rootPackageJson: {},
+			},
+		},
+	] as unknown as ActionData;
+
+	const result = await remark()
+		.use(autoReadmeRemarkPlugin, defaultConfig, data)
+		.process({
+			path: "/root/docs/README.md",
+			value: withZone("WORKSPACE"),
+		});
+
+	expect(result.toString()).toContain(
+		"[my-pkg](../packages/my-pkg/README.md)",
+	);
+});
+
 it("WORKSPACE: excludes private packages when onlyShowPublicPackages is true", async () => {
 	const config: Config = { ...defaultConfig, onlyShowPublicPackages: true };
 
@@ -404,7 +463,7 @@ it("ZOD: throws when body is missing", async () => {
 
 	await expect(
 		processMarkdown(withZone("ZOD"), defaultConfig, data),
-	).rejects.toThrow("unable to load zod body");
+	).rejects.toThrow("no schema was generated");
 });
 
 // BADGE zone: auto discovered .mcp.json / skills-lock.json
@@ -706,4 +765,83 @@ it("BADGE: does not treat look-alike hosts as github", async () => {
 
 	expect(result).toContain("](https://github.com.evil.example/owner/repo)");
 	expect(result).not.toContain("/blob/");
+});
+
+// LIST formats and headings
+
+const workspaceData = [
+	{
+		action: "WORKSPACE",
+		isPnpm: false,
+		parameters: [],
+		root: "/root",
+		workspaces: {
+			packages: [
+				{
+					dir: "/root/packages/a",
+					packageJson: { description: "Package a", name: "a" },
+				},
+				{ dir: "/root/packages/b", packageJson: { name: "b" } },
+			],
+			root: { dir: "/root", packageJson: {} },
+			rootPackageJson: {},
+		},
+	},
+] as unknown as ActionData;
+
+const pkgData = [
+	{
+		action: "PKG",
+		catalogs: undefined,
+		parameters: [],
+		pkgJson: {
+			dependencies: { zod: "^4.0.0" },
+			devDependencies: { vitest: "^3.0.0" },
+		},
+	},
+] as unknown as ActionData;
+
+async function processAt(md: string, config: Config, data: ActionData) {
+	const result = await remark()
+		.use(autoReadmeRemarkPlugin, config, data)
+		.process({ path: "/root/README.md", value: md });
+	return result.toString();
+}
+
+it("WORKSPACE-LIST: renders a list of linked packages", async () => {
+	const result = await processAt(
+		withZone("WORKSPACE-LIST"),
+		defaultConfig,
+		workspaceData,
+	);
+
+	expect(result).toContain("* [a](packages/a/README.md): Package a");
+	expect(result).toContain("* [b](packages/b/README.md)");
+	expect(result).not.toMatch(/\|.*\|/);
+});
+
+it("PKG-LIST: renders dependencies and dev dependencies", async () => {
+	const result = await processAt(
+		withZone("PKG-LIST"),
+		defaultConfig,
+		pkgData,
+	);
+
+	expect(result).toMatch(/\[zod\]\(.*\): `\^4\.0\.0`\n/);
+	expect(result).toMatch(/\[vitest\]\(.*\): `\^3\.0\.0` \(dev\)/);
+});
+
+it("omits section headings when disableMarkdownHeadings is set", async () => {
+	const config: Config = { ...defaultConfig, disableMarkdownHeadings: true };
+	const result = await processAt(withZone("PKG"), config, pkgData);
+
+	expect(result).not.toContain("###");
+	expect(result).toMatch(/\|.*\|/);
+});
+
+it("does not leave a double space in headings without emojis", async () => {
+	const config: Config = { ...defaultConfig, disableEmojis: true };
+	const result = await processAt(withZone("PKG"), config, pkgData);
+
+	expect(result).toContain("### packages");
 });

@@ -133,3 +133,27 @@ it.each([
 		expect(problems[index]).toMatch(pattern);
 	}
 });
+
+it("keeps quoted parameters with spaces together", () => {
+	const parsed = module.parseComment(
+		'<!-- ZOD path="./my schema.ts" title="My schema" start -->',
+	);
+	expect(parsed && parsed.parameters).toEqual([
+		'path="./my schema.ts"',
+		'title="My schema"',
+	]);
+});
+
+it.each([
+	["PKG", true],
+	["PKG-LIST", true],
+	["JS-PKG-TABLE", true],
+	["RS-PKG-LIST", true],
+	["JS-PKG", false],
+	["pkg", false],
+	["MYPKG", false],
+	["PKG-NOTES", false],
+	["WORKSPACE-PKG", false],
+])("createZoneName PKG matches %s: %s", (name, expected) => {
+	expect(module.createZoneName("PKG").test(name)).toBe(expected);
+});

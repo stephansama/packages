@@ -124,7 +124,7 @@ const _configSchema = z.object({
 	}),
 	disableEmojis: z.boolean().default(false).meta({
 		alias: "e",
-		description: "Whether or not to use emojis in markdown table headings",
+		description: "Disable emojis in generated markdown headings",
 	}),
 	disableMarkdownHeadings: z.boolean().default(false).meta({
 		description: "Whether or not to display markdown headings",
@@ -134,7 +134,7 @@ const _configSchema = z.object({
 	}),
 	enableToc: z.boolean().default(false).meta({
 		alias: "t",
-		description: "generate table of contents for readmes",
+		description: "Generate a table of contents for readmes",
 	}),
 	enableUsage: z.boolean().default(false).meta({
 		description: "Whether or not to enable usage plugin",
@@ -176,7 +176,7 @@ const _configSchema = z.object({
 	}),
 	verbose: z.boolean().default(false).meta({
 		alias: "v",
-		description: "whether or not to display verbose logging",
+		description: "Whether or not to display verbose logging",
 	}),
 });
 

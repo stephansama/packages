@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { AstComments } from "./comment";
 
-import { loadActionData } from "./data";
+import { createFindParameter, loadActionData } from "./data";
 
 vi.mock("./log", () => ({ ERROR: vi.fn(), INFO: vi.fn(), WARN: vi.fn() }));
 vi.mock("./utilities", async (importOriginal) => ({
@@ -268,4 +268,15 @@ it("MCP: ignores malformed server entries", async () => {
 	);
 
 	expect(await loadServers()).toEqual({ ok: { command: "x" } });
+});
+
+it.each([
+	[['path="./my_schema.ts"'], "path", "./my_schema.ts"],
+	[["path=./schema.ts"], "path", "./schema.ts"],
+	[["pathname=./other.ts", "path=./schema.ts"], "path", "./schema.ts"],
+	[["pathname=./other.ts"], "path", undefined],
+	[['title="My schema"'], "title", "My schema"],
+	[["collapse=20"], "collapse", "20"],
+])("createFindParameter %j %s", (parameters, name, expected) => {
+	expect(createFindParameter(parameters)(name)).toBe(expected);
 });

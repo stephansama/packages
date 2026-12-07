@@ -56,3 +56,16 @@ it("does not give config options a yargs default so the config file wins", async
 	}
 	expect(options.enablePrettier?.defaultDescription).toBe("true");
 });
+
+it("only exposes named options", async () => {
+	yargs.parse.mockResolvedValue({});
+	await module.parseArguments();
+
+	const options = (
+		yargs.options.mock.calls as unknown as [Record<string, unknown>][]
+	)[0][0];
+
+	expect(options).not.toHaveProperty("undefined");
+	expect(options).toHaveProperty("affectedRegexes");
+	expect(options).not.toHaveProperty("templates");
+});

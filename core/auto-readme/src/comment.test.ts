@@ -98,3 +98,38 @@ it.each([
 ])("throws a clear error for a malformed action comment %s", (input, error) => {
 	expect(() => module.parseComment(input)).toThrowError(error);
 });
+
+it("detects start and end from the trailing keyword only", () => {
+	const start = module.parseComment('<!-- ZOD path="./end.ts" start -->');
+	const end = module.parseComment("<!-- ZOD end -->");
+	expect(start && start.isStart).toBe(true);
+	expect(start && start.parameters).toEqual(['path="./end.ts"']);
+	expect(end && end.isStart).toBe(false);
+});
+
+it.each([
+	["<!-- PKG start -->\n<!-- PKG end -->", []],
+	[
+		"<!-- PKG start -->\n<!-- ZOD-TABLE start -->\n<!-- ZOD end -->\n<!-- PKG end -->",
+		[],
+	],
+	["<!-- markdownlint-disable MD013 -->\n<!-- prettier-ignore-start -->", []],
+	["<!-- ALL-CONTRIBUTORS-LIST:START - Do not remove -->", []],
+	["<!-- PKG start -->", [/line 1: PKG start has no matching/]],
+	["# x\n\n<!-- PKG end -->", [/line 3: PKG end has no matching PKG start/]],
+	[
+		"<!-- PGK start -->\n<!-- PGK end -->",
+		[/line 1: unknown action "PGK"/, /line 2: unknown action "PGK"/],
+	],
+	["<!-- PKG-TABEL start -->", [/line 1: Invalid format "TABEL"/]],
+	[
+		"<!-- PKG start -->\n<!-- PKG start -->\n<!-- PKG end -->",
+		[/line 2: PKG start found before the PKG start on line 1 was closed/],
+	],
+] as [string, RegExp[]][])("findMarkerProblems %#", (input, expected) => {
+	const problems = module.findMarkerProblems(fromMarkdown(input));
+	expect(problems).toHaveLength(expected.length);
+	for (const [index, pattern] of expected.entries()) {
+		expect(problems[index]).toMatch(pattern);
+	}
+});

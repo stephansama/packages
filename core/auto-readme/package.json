@@ -92,8 +92,17 @@
     "@types/picomatch": "catalog:",
     "@types/vfile": "catalog:",
     "@types/yargs": "catalog:",
+    "prettier": "catalog:prettier",
     "tsdown": "catalog:",
     "unified": "catalog:"
+  },
+  "peerDependencies": {
+    "prettier": "^3.0.0"
+  },
+  "peerDependenciesMeta": {
+    "prettier": {
+      "optional": true
+    }
   },
   "packageManager": "pnpm@10.29.3",
   "engines": {

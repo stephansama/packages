@@ -1,4 +1,5 @@
 import * as cp from "node:child_process";
+import * as fs from "node:fs";
 import path from "node:path";
 
 import type { Config } from "../schema";
@@ -43,8 +44,9 @@ export function findAffectedMarkdowns(root: string, config: Config) {
 
 	const rootMd = path.join(root, "README.md");
 
-	const dedupe = [...new Set(md), rootMd].filter(
-		(item): item is string => !!item && !isIgnored(root, item, config),
+	const dedupe = [...new Set([...md, rootMd])].filter(
+		(item): item is string =>
+			!!item && fs.existsSync(item) && !isIgnored(root, item, config),
 	);
 
 	INFO("Found the following readmes", dedupe);
@@ -53,10 +55,21 @@ export function findAffectedMarkdowns(root: string, config: Config) {
 }
 
 export function getGitRoot() {
-	const root = cp.execSync(sh`git rev-parse --show-toplevel`, options).trim();
+	let root = "";
+
+	try {
+		root = cp
+			.execSync(sh`git rev-parse --show-toplevel`, {
+				...options,
+				stdio: ["ignore", "pipe", "ignore"],
+			})
+			.trim();
+	} catch {
+		// handled below
+	}
 
 	if (!root) {
-		throw new Error("must be ran within a git directory.");
+		throw new Error("auto-readme must be run inside a git repository");
 	}
 
 	INFO("found git root at location: ", root);

@@ -11,9 +11,6 @@ const mocks = vi.hoisted(() => ({
 	execSync: vi.fn(),
 	existsSync: vi.fn(),
 	glob: vi.fn(),
-	isSymbolicLink: vi.fn(),
-	lstat: vi.fn(() => ({ isSymbolicLink: mocks.isSymbolicLink })),
-	readlink: vi.fn(),
 }));
 
 vi.mock("node:child_process", () => ({ execSync: mocks.execSync }));
@@ -21,8 +18,6 @@ vi.mock("node:fs", () => ({ existsSync: mocks.existsSync }));
 vi.mock("tinyglobby", () => ({ glob: mocks.glob }));
 vi.mock("node:fs/promises", () => ({
 	access: mocks.access,
-	lstat: mocks.lstat,
-	readlink: mocks.readlink,
 }));
 
 afterEach(vi.clearAllMocks);
@@ -163,20 +158,4 @@ it("successfully returns git root", () => {
 it("throws an error when no root is found", () => {
 	mocks.execSync.mockReturnValue("");
 	expect(module.getGitRoot).toThrowError();
-});
-
-it("successfully resolves symbolic links for prettier", async () => {
-	mocks.isSymbolicLink.mockReturnValueOnce(false);
-	mocks.isSymbolicLink.mockReturnValueOnce(true);
-	mocks.readlink.mockReturnValueOnce("../../docs/auto-readme.md");
-	const input = [
-		"/Users/stephansama/Code/packages/README.md",
-		"/Users/stephansama/Code/packages/core/auto-readme/README.md",
-	];
-	const response = await module.getPrettierPaths(input);
-	const expected = [
-		"/Users/stephansama/Code/packages/README.md",
-		"/Users/stephansama/Code/packages/docs/auto-readme.md",
-	];
-	expect(response).toStrictEqual(expected);
 });

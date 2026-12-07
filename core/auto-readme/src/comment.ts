@@ -53,7 +53,7 @@ export function parseComment(comment: string) {
 		);
 	}
 
-	const isStart = comment.includes("start");
+	const isStart = getMarkerKind(comment) === "start";
 	const parsed = {
 		action: action.data,
 		format: format.data,
@@ -70,14 +70,88 @@ export function parseComment(comment: string) {
 const startComment = "<!--";
 const endComment = "-->";
 
-const commentRegex = /start|end/;
+/** Trailing `start` / `end` keyword of a marker comment */
+const markerKindRegex = /(?:^|\s)(start|end)$/;
+
+/** First word of a comment written like an action marker (`PKG`, `JS-PKG-LIST`) */
+const actionLikeRegex = /^[A-Z][A-Z\d]*(?:-[A-Z\d]+)*$/;
+
+const whitespaceRegex = /\s+/;
+
+/**
+ * Find marker comments that would otherwise be silently ignored: unknown
+ * actions (typos such as `PGK`), malformed actions, a `start` without an `end`
+ * (or the reverse) and nested markers of the same action
+ */
+export function findMarkerProblems(root: Root) {
+	const problems: string[] = [];
+	const open = new Map<string, number | undefined>();
+
+	for (const child of root.children) {
+		if (child.type !== "html" || !isComment(child.value)) continue;
+
+		const kind = getMarkerKind(child.value);
+		if (!kind) continue;
+
+		const [type = ""] = trimComment(child.value).split(whitespaceRegex);
+		if (!actionLikeRegex.test(type)) continue;
+
+		const line = child.position?.start.line;
+		const at = line ? `line ${line}` : "unknown line";
+
+		let parsed: false | ParsedComment;
+		try {
+			parsed = parseComment(child.value);
+		} catch (error) {
+			problems.push(`${at}: ${(error as Error).message}`);
+			continue;
+		}
+
+		if (!parsed) {
+			const known = actionsSchema.options.join(", ");
+			problems.push(
+				`${at}: unknown action "${type}" in ${child.value} (expected one of ${known})`,
+			);
+			continue;
+		}
+
+		if (kind === "start") {
+			if (open.has(parsed.action)) {
+				problems.push(
+					`${at}: ${parsed.action} start found before the ${parsed.action} start on line ${open.get(parsed.action)} was closed`,
+				);
+			}
+			open.set(parsed.action, line);
+			continue;
+		}
+
+		if (!open.has(parsed.action)) {
+			problems.push(
+				`${at}: ${parsed.action} end has no matching ${parsed.action} start`,
+			);
+			continue;
+		}
+
+		open.delete(parsed.action);
+	}
+
+	for (const [action, line] of open) {
+		problems.push(
+			`line ${line}: ${action} start has no matching <!-- ${action} end -->`,
+		);
+	}
+
+	return problems;
+}
+
+/** Whether a comment ends with the `start` or `end` keyword */
+export function getMarkerKind(comment: string) {
+	const match = markerKindRegex.exec(stripDelimiters(comment));
+	return match?.[1] as "end" | "start" | undefined;
+}
 
 export function trimComment(comment: string) {
-	return comment
-		.replace(startComment, "")
-		.replace(commentRegex, "")
-		.replace(endComment, "")
-		.trim();
+	return stripDelimiters(comment).replace(markerKindRegex, "").trim();
 }
 
 function getComment(comment: Html) {
@@ -92,4 +166,8 @@ function getComment(comment: Html) {
 
 function isComment(comment: string) {
 	return comment.startsWith(startComment) && comment.endsWith(endComment);
+}
+
+function stripDelimiters(comment: string) {
+	return comment.replace(startComment, "").replace(endComment, "").trim();
 }

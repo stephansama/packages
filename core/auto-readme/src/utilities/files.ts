@@ -50,19 +50,6 @@ export async function getMarkdownPaths(cwd: string, config: Config) {
 	return readmes.map((readme) => path.resolve(cwd, readme));
 }
 
-/** Resolve symbolic links so prettier formats the real file */
-export async function getPrettierPaths(paths: string[]) {
-	return await Promise.all(
-		paths.map(async (file) => {
-			const stats = await fsp.lstat(file);
-			const isSymbolicLink = stats.isSymbolicLink();
-			if (!isSymbolicLink) return file;
-			const symlink = await fsp.readlink(file);
-			return path.join(path.dirname(file), symlink);
-		}),
-	);
-}
-
 /**
  * Whether a file matches one of the configured `ignoreGlobs`, normalized the
  * same way tinyglobby treats `ignore` so bare paths also match their contents

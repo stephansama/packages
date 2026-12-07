@@ -50,9 +50,9 @@ export async function run(): Promise<number> {
 	INFO("Loaded the following files:", paths.join("\n"));
 
 	if (paths.length === 0) {
-		reportWarning(
-			`no ${isAffected ? "affected " : ""}markdown files found under ${root}`,
-		);
+		let message = "no ";
+		if (isAffected) message += "affected ";
+		reportWarning(`${message}markdown files found under ${root}`);
 		return 0;
 	}
 

@@ -101,7 +101,7 @@ export function createZoneName(action: z.infer<typeof actionsSchema>) {
  * (or the reverse) and nested markers of the same action
  */
 export function findMarkerProblems(root: Root) {
-	const problems: string[] = [];
+	const problems = new Array<string>();
 	const open = new Map<string, number | undefined>();
 
 	for (const child of root.children) {

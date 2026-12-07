@@ -70,13 +70,11 @@ function zodToYargs(): Omit<
 		// no yargs default: zod applies defaults after merging, so an unset
 		// flag never overrides the config file
 		const defaultValue: unknown = value.def.defaultValue;
-		const options: Options = {
-			defaultDescription:
-				defaultValue === undefined
-					? undefined
-					: JSON.stringify(defaultValue),
-			type: yargType,
-		};
+		const options: Options = { type: yargType };
+
+		if (defaultValue !== undefined) {
+			options.defaultDescription = JSON.stringify(defaultValue);
+		}
 
 		if (meta?.alias) options.alias = meta.alias as string;
 		if (meta?.description) options.description = meta.description;

@@ -38,14 +38,47 @@ function createHeading(
 	);
 }
 
+/** `PKG-LIST` bullet for one dependency */
+function dependencyItem(
+	name: string,
+	version: string,
+	url: string,
+	isDevelopment: boolean,
+) {
+	let item = `- [${name}](${url}): \`${version}\``;
+	if (isDevelopment) item += " (dev)";
+	return item;
+}
+
+/**
+ * Markdown link to a workspace package's readme, relative to the readme being
+ * generated
+ */
+function linkPackage(
+	pkg: { dir: string; packageJson: { name: string } },
+	config: Config,
+	readmeDirectory: string,
+) {
+	const { name } = pkg.packageJson;
+	const scoped = config.removeScope
+		? name.replace(config.removeScope, "")
+		: name;
+	const link = path
+		.relative(readmeDirectory, path.resolve(pkg.dir, "README.md"))
+		.split(path.sep)
+		.join("/");
+	return `[${scoped}](${link})`;
+}
+
 /**
  * `### <emoji> <title>` section heading lines, or none when
  * `disableMarkdownHeadings` is set
  */
 function sectionHeading(config: Config, emoji: string, title: string) {
 	if (config.disableMarkdownHeadings) return [];
-	const prefix = config.disableEmojis ? "" : `${emoji} `;
-	return [`### ${prefix}${title}`, ""];
+	let heading = "### ";
+	if (!config.disableEmojis) heading += `${emoji} `;
+	return [heading + title, ""];
 }
 
 function wrapRequired(required: boolean | undefined, input: string) {
@@ -221,11 +254,11 @@ export const autoReadmeRemarkPlugin: Plugin<[Config, ActionData], Root> =
 				const items = Object.entries(inputs)
 					.toSorted((a) => (a[1].required ? -1 : 1))
 					.map(([key, value]) => {
-						const fallback =
-							value.default === undefined
-								? ""
-								: ` (default: ${value.default})`;
-						return `- ${wrapRequired(value.required, key)}:${fallback}\n\n  ${value.description ?? ""}`;
+						let item = `- ${wrapRequired(value.required, key)}:`;
+						if (value.default !== undefined) {
+							item += ` (default: ${value.default})`;
+						}
+						return `${item}\n\n  ${value.description ?? ""}`;
 					});
 				const ast = fromMarkdown([...heading, ...items].join("\n"));
 				return [start, ast, end];
@@ -268,21 +301,6 @@ export const autoReadmeRemarkPlugin: Plugin<[Config, ActionData], Root> =
 				config.onlyShowPublicPackages ? !pkg.packageJson.private : true,
 			);
 
-			const linkTo = (pkg: (typeof packages)[number]) => {
-				const { name } = pkg.packageJson;
-				const scoped = config.removeScope
-					? name.replace(config.removeScope, "")
-					: name;
-				const link = path
-					.relative(
-						readmeDirectory,
-						path.resolve(pkg.dir, "README.md"),
-					)
-					.split(path.sep)
-					.join("/");
-				return `[${scoped}](${link})`;
-			};
-
 			const heading = sectionHeading(config, "🏭", "workspace");
 
 			if (comment && comment.format === "LIST") {
@@ -290,7 +308,9 @@ export const autoReadmeRemarkPlugin: Plugin<[Config, ActionData], Root> =
 					const { description } = pkg.packageJson as {
 						description?: string;
 					};
-					return `- ${linkTo(pkg)}${description ? `: ${description}` : ""}`;
+					let item = `- ${linkPackage(pkg, config, readmeDirectory)}`;
+					if (description) item += `: ${description}`;
+					return item;
 				});
 				const ast = fromMarkdown([...heading, ...items].join("\n"));
 				return [start, ast, end];
@@ -307,7 +327,8 @@ export const autoReadmeRemarkPlugin: Plugin<[Config, ActionData], Root> =
 				...visible.map((pkg) => {
 					const { name } = pkg.packageJson;
 					return headings?.map((heading) => {
-						if (heading === "name") return linkTo(pkg);
+						if (heading === "name")
+							return linkPackage(pkg, config, readmeDirectory);
 						if (heading === "version") {
 							return `![npm version image](${templates.versionImage(
 								{ uri_name: encodeURIComponent(name) },
@@ -347,13 +368,23 @@ export const autoReadmeRemarkPlugin: Plugin<[Config, ActionData], Root> =
 			const heading = sectionHeading(config, "📦", "packages");
 
 			if (comment && comment.format === "LIST") {
-				const item =
-					(isDevelopment: boolean) =>
-					([name, version]: [string, string]) =>
-						`- [${name}](${templates.registryUrl({ name })}): \`${version}\`${isDevelopment ? " (dev)" : ""}`;
 				const items = [
-					...Object.entries(dependencies).map(item(false)),
-					...Object.entries(devDependencies).map(item(true)),
+					...Object.entries(dependencies).map(([name, version]) =>
+						dependencyItem(
+							name,
+							version,
+							templates.registryUrl({ name }),
+							false,
+						),
+					),
+					...Object.entries(devDependencies).map(([name, version]) =>
+						dependencyItem(
+							name,
+							version,
+							templates.registryUrl({ name }),
+							true,
+						),
+					),
 				];
 				const ast = fromMarkdown([...heading, ...items].join("\n"));
 				return [start, ast, end];

@@ -4,7 +4,7 @@
 // #region Types
 export type HandlebarSchemaMapOptions = {
   path: string;
-  schema: StandardSchemaV1;
+  schema: StandardSchemaV1$1;
 };
 // #endregion
 
@@ -13,18 +13,22 @@ export declare function createHandlebarSchemaMap<Map extends Record<string, Hand
   templateDirectory: string;
 }): {
   audit(): Promise<boolean>;
-  compile<Key extends keyof Map & string>(_: Key, _: StandardSchemaV1.InferInput<(typeof map)[Key]["schema"]>): Promise<string>;
+  compile<Key extends keyof Map & string>(_: Key, _: StandardSchemaV1$1.InferInput<(typeof map)[Key]["schema"]>): Promise<string>;
   map: Map;
 };
-export declare function createHandlebarSchemaSingleton<const Files extends readonly string[], Schema extends StandardSchemaV1, File = Files[number]>(_: Files, _: Schema, _?: {
+export declare function createHandlebarSchemaSingleton<const Files extends readonly string[], Schema extends StandardSchemaV1$1, File = Files[number]>(_: Files, _: Schema, _?: {
   templateDirectory: string;
 }): {
   audit(): Promise<boolean>;
-  compile(_: File & string, _: StandardSchemaV1.InferInput<Schema>): Promise<string>;
+  compile(_: File & string, _: StandardSchemaV1$1.InferInput<Schema>): Promise<string>;
   files: Files;
 };
 export declare function getFileContext(_?: string): {
   isLinting: () => boolean;
   templateDirectory: string;
 };
+// #endregion
+
+// #region Other
+export { StandardSchemaV1 }
 // #endregion

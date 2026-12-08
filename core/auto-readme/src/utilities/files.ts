@@ -2,11 +2,10 @@ import * as fs from "node:fs";
 import * as fsp from "node:fs/promises";
 import path from "node:path";
 import picomatch from "picomatch";
-import { glob } from "tinyglobby";
 
 import type { Config } from "../schema";
 
-import { IGNORED_GLOBS, TRAILING_SLASH } from "./constants";
+import { TRAILING_SLASH } from "./constants";
 
 /**
  * Drop paths that point at the same file (a symlink and its target) so a file
@@ -60,16 +59,10 @@ export function findNearestReadme(
 	}
 }
 
-export async function getMarkdownPaths(cwd: string, config: Config) {
-	const pattern = `**/${config?.onlyReadmes ? "README" : "*"}.md`;
-	const ignore = [...IGNORED_GLOBS, ...(config?.ignoreGlobs ?? [])];
-	const readmes = await glob(pattern, { cwd, ignore });
-	return readmes.map((readme) => path.resolve(cwd, readme));
-}
-
 /**
  * Whether a file matches one of the configured `ignoreGlobs`, normalized the
- * same way tinyglobby treats `ignore` so bare paths also match their contents
+ * same way gitignore treats directories so bare paths also match their
+ * contents
  */
 export function isIgnored(root: string, file: string, config: Config) {
 	if (!config.ignoreGlobs?.length) return false;
@@ -77,7 +70,7 @@ export function isIgnored(root: string, file: string, config: Config) {
 		const trimmed = glob.replace(TRAILING_SLASH, "");
 		return trimmed.endsWith("*") ? trimmed : `${trimmed}/**`;
 	});
-	// git and tinyglobby use posix separators, path.relative does not on windows
+	// git uses posix separators, path.relative does not on windows
 	const relative = path.relative(root, file).split(path.sep).join("/");
 	return picomatch(globs)(relative);
 }

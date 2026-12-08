@@ -81,7 +81,7 @@ beforeEach(async () => {
 	await fsp.writeFile(readme, stale);
 
 	mocks.getGitRoot.mockReturnValue(root);
-	mocks.getMarkdownPaths.mockResolvedValue([readme]);
+	mocks.getMarkdownPaths.mockReturnValue([readme]);
 	mocks.findAffectedMarkdowns.mockReturnValue([readme]);
 	mocks.loadActionData.mockResolvedValue([]);
 	mocks.parse.mockResolvedValue(generated);
@@ -104,7 +104,7 @@ it("writes updated readmes and exits with 0", async () => {
 
 it("warns and exits with 0 when no markdown files are found", async () => {
 	setup({});
-	mocks.getMarkdownPaths.mockResolvedValue([]);
+	mocks.getMarkdownPaths.mockReturnValue([]);
 
 	expect(await run()).toBe(0);
 	expect(mocks.reportWarning).toHaveBeenCalledWith(

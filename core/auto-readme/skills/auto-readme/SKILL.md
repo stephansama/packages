@@ -52,7 +52,7 @@ Add configuration to `package.json`:
 
 Or use a standalone config file (`.autoreadmerc.json`, `.config/autoreadmerc.ts`, `autoreadme.config.ts`, etc.).
 
-Skip markdown files with `ignoreGlobs` (globs relative to the git root, also applied to `--changes`; `node_modules` is always ignored):
+Files ignored by git (any `.gitignore`, `.git/info/exclude`, global excludes) and `node_modules` are never processed. Skip other markdown files with `ignoreGlobs` (globs relative to the git root, also applied to `--changes`):
 
 ```json
 {

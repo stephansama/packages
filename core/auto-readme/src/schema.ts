@@ -146,7 +146,7 @@ const _configSchema = z.object({
 	ignoreGlobs: z.array(z.string().trim()).default([]).meta({
 		alias: "i",
 		description:
-			"Globs relative to the git root of markdown files to skip (node_modules is always ignored)",
+			"Globs relative to the git root of markdown files to skip (files ignored by git and node_modules are always skipped)",
 	}),
 	onlyReadmes: z.boolean().default(true).meta({
 		alias: "r",

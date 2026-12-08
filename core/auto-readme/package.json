@@ -79,7 +79,6 @@
     "remark-toc": "catalog:remark",
     "simple-icons": "catalog:",
     "smol-toml": "catalog:",
-    "tinyglobby": "catalog:",
     "vfile": "catalog:",
     "yaml": "catalog:",
     "yargs": "catalog:cli",

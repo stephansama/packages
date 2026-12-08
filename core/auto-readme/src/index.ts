@@ -48,7 +48,7 @@ export async function run(): Promise<number> {
 	const paths = await dedupeByRealpath(
 		isAffected
 			? findAffectedMarkdowns(root, config)
-			: await getMarkdownPaths(root, config),
+			: getMarkdownPaths(root, config),
 	);
 
 	INFO("Loaded the following files:", paths.join("\n"));

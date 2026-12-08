@@ -882,9 +882,6 @@ importers:
       smol-toml:
         specifier: 'catalog:'
         version: 1.6.1
-      tinyglobby:
-        specifier: 'catalog:'
-        version: 0.2.16
       vfile:
         specifier: 'catalog:'
         version: 6.0.3

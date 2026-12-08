@@ -327,25 +327,39 @@ export const autoReadmeRemarkPlugin: Plugin<[Config, ActionData], Root> =
 				...visible.map((pkg) => {
 					const { name } = pkg.packageJson;
 					return headings?.map((heading) => {
-						if (heading === "name")
-							return linkPackage(pkg, config, readmeDirectory);
-						if (heading === "version") {
-							return `![npm version image](${templates.versionImage(
-								{ uri_name: encodeURIComponent(name) },
-							)})`;
+						switch (heading) {
+							case "description": {
+								return (
+									(
+										pkg.packageJson as {
+											description?: string;
+										}
+									)?.description ?? ""
+								);
+							}
+							case "downloads": {
+								return `![npm downloads](${templates.downloadImage(
+									{
+										name,
+									},
+								)})`;
+							}
+							case "name": {
+								return linkPackage(
+									pkg,
+									config,
+									readmeDirectory,
+								);
+							}
+							case "version": {
+								return `![npm version image](${templates.versionImage(
+									{ uri_name: encodeURIComponent(name) },
+								)})`;
+							}
+							default: {
+								return "";
+							}
 						}
-						if (heading === "downloads") {
-							return `![npm downloads](${templates.downloadImage({
-								name,
-							})})`;
-						}
-						if (heading === "description") {
-							return (
-								(pkg.packageJson as { description?: string })
-									?.description ?? ""
-							);
-						}
-						return ``;
 					});
 				}),
 			]);
@@ -394,27 +408,31 @@ export const autoReadmeRemarkPlugin: Plugin<[Config, ActionData], Root> =
 				return function ([name, version]: [string, string]) {
 					const url = templates.registryUrl({ name });
 					return headings.map((key) => {
-						if (key === "devDependency") {
-							if (config.disableEmojis) {
-								return `\`${isDevelopment}\``;
+						switch (key) {
+							case "devDependency": {
+								if (config.disableEmojis) {
+									return `\`${isDevelopment}\``;
+								}
+								return isDevelopment ? "⌨️" : "👥";
 							}
-							return `${isDevelopment ? "⌨️" : "👥"}`;
-						}
-						if (key === "name") {
-							return `[${name}](${url})`;
-						}
-						if (key === "version") {
-							if (
-								["workspace", "catalog", "*"].some((type) =>
-									version.includes(type),
-								)
-							) {
-								return `\`${version}\``;
+							case "name": {
+								return `[${name}](${url})`;
 							}
+							case "version": {
+								if (
+									["workspace", "catalog", "*"].some((type) =>
+										version.includes(type),
+									)
+								) {
+									return `\`${version}\``;
+								}
 
-							return `![npm version](${templates.versionImage({ uri_name: encodeURIComponent(name) })})`;
+								return `![npm version](${templates.versionImage({ uri_name: encodeURIComponent(name) })})`;
+							}
+							default: {
+								return "";
+							}
 						}
-						return "";
 					});
 				};
 			}

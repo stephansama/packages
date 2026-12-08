@@ -1,3 +1,4 @@
+/* eslint-disable e18e/prefer-static-regex */
 import { afterEach, expect, it, vi } from "vitest";
 
 import * as module from "./config";
@@ -92,4 +93,25 @@ it("warns the user when the supplied config cannot be found", async () => {
 	expect(warnSpy).toHaveBeenCalled();
 	expect(loaded?.verbose).toBe(defaultConfig?.verbose);
 	expect(loaded?.defaultLanguage).toBe(defaultConfig?.defaultLanguage);
+});
+
+it("names the config file when the merged config is invalid", async () => {
+	searchMock.mock.mockResolvedValue({
+		config: { disableEmojis: "yes" },
+		filepath: "/repo/.autoreadmerc.json",
+	});
+	mocks.deepmerge.mockReturnValueOnce({ disableEmojis: "yes" });
+
+	await expect(module.loadConfig({})).rejects.toThrow(
+		/invalid configuration in \/repo\/\.autoreadmerc\.json\n.*disableEmojis/s,
+	);
+});
+
+it("blames the cli arguments when there is no config file", async () => {
+	searchMock.mock.mockResolvedValue("");
+	mocks.deepmerge.mockReturnValueOnce({ enableToc: "yes" });
+
+	await expect(module.loadConfig({})).rejects.toThrow(
+		"invalid configuration in cli arguments",
+	);
 });

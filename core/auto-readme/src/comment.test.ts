@@ -1,3 +1,4 @@
+/* eslint-disable e18e/prefer-static-regex */
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { expect, it } from "vitest";
 
@@ -157,4 +158,25 @@ it.each([
 	["WORKSPACE-PKG", false],
 ])("createZoneName PKG matches %s: %s", (name, expected) => {
 	expect(module.createZoneName("PKG").test(name)).toBe(expected);
+});
+
+it.each(["<!-- -->", "<!-- my notes start -->"])(
+	"ignores comments that are not action markers: %s",
+	(input) => {
+		expect(module.parseComment(input)).toBe(false);
+		expect(module.findMarkerProblems(fromMarkdown(input))).toEqual([]);
+	},
+);
+
+it("reports an unknown line for markers without a position", () => {
+	const root = fromMarkdown("<!-- PKG start -->");
+	delete root.children[0].position;
+
+	expect(module.findMarkerProblems(root)).toEqual([
+		expect.stringMatching(/^line undefined: PKG start has no matching/),
+	]);
+
+	const typo = fromMarkdown("<!-- PGK start -->");
+	delete typo.children[0].position;
+	expect(module.findMarkerProblems(typo)[0]).toMatch(/^unknown line:/);
 });

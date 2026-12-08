@@ -845,3 +845,85 @@ it("does not leave a double space in headings without emojis", async () => {
 
 	expect(result).toContain("### packages");
 });
+
+it("ACTION-LIST: lists required inputs first and omits missing defaults", async () => {
+	const data = [
+		{
+			action: "ACTION",
+			actionYaml: {
+				inputs: {
+					"dry-run": { required: false },
+					"token": {
+						default: "secret",
+						description: "GitHub token",
+						required: true,
+					},
+				},
+			},
+			parameters: [],
+		},
+	] as unknown as ActionData;
+
+	const result = await processMarkdown(
+		withZone("ACTION-LIST"),
+		defaultConfig,
+		data,
+	);
+
+	expect(result.indexOf("token")).toBeLessThan(result.indexOf("dry-run"));
+	expect(result).toContain("(default: secret)");
+	expect(result).toMatch(/dry-run:\n/);
+	expect(result).not.toContain("undefined");
+});
+
+it("WORKSPACE: removes the configured scope from package names", async () => {
+	const config: Config = { ...defaultConfig, removeScope: "@scope/" };
+	const data = [
+		{
+			...workspaceData[0],
+			workspaces: {
+				packages: [
+					{
+						dir: "/root/packages/a",
+						packageJson: { name: "@scope/a" },
+					},
+				],
+			},
+		},
+	] as unknown as ActionData;
+
+	const result = await processAt(withZone("WORKSPACE-LIST"), config, data);
+
+	expect(result).toContain("* [a](packages/a/README.md)");
+});
+
+it("WORKSPACE: fails clearly when templates are missing from the config", async () => {
+	const config: Config = { ...defaultConfig, templates: undefined };
+
+	await expect(
+		processAt(withZone("WORKSPACE"), config, workspaceData),
+	).rejects.toThrow("templates are missing from the config");
+});
+
+it("PKG: leaves unsupported columns empty and handles a missing package.json", async () => {
+	const config: Config = {
+		...defaultConfig,
+		disableEmojis: true,
+		headings: { ...defaultTableHeadings, PKG: ["name", "description"] },
+	};
+
+	const withColumn = await processAt(withZone("PKG"), config, pkgData);
+	const row = withColumn.split("\n").find((line) => line.includes("[zod]"));
+	expect(row?.split("|").map((cell) => cell.trim())).toEqual([
+		"",
+		expect.stringContaining("[zod]"),
+		"",
+		"",
+	]);
+
+	const missing = [
+		{ action: "PKG", catalogs: undefined, parameters: [] },
+	] as unknown as ActionData;
+	const empty = await processAt(withZone("PKG-LIST"), config, missing);
+	expect(empty).toContain("### packages");
+});

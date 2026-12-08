@@ -1,5 +1,6 @@
 import { fromMarkdown } from "mdast-util-from-markdown";
 import * as cp from "node:child_process";
+import * as fs from "node:fs";
 import * as fsp from "node:fs/promises";
 import path from "node:path";
 import { Spinner } from "picospinner";
@@ -15,6 +16,7 @@ import { loadFormatter } from "./format";
 import { INFO, reportError, reportWarning } from "./log";
 import { parse } from "./pipeline";
 import {
+	dedupeByRealpath,
 	findAffectedMarkdowns,
 	getGitRoot,
 	getMarkdownPaths,
@@ -43,9 +45,11 @@ export async function run(): Promise<number> {
 
 	INFO(`Loading ${isAffected ? "affected " : "all "}files`);
 
-	const paths = isAffected
-		? findAffectedMarkdowns(root, config)
-		: await getMarkdownPaths(root, config);
+	const paths = await dedupeByRealpath(
+		isAffected
+			? findAffectedMarkdowns(root, config)
+			: await getMarkdownPaths(root, config),
+	);
 
 	INFO("Loaded the following files:", paths.join("\n"));
 
@@ -136,7 +140,7 @@ async function processFile(
 
 	INFO("Loaded comment action data", data);
 
-	const generated = await parse(current, file, root, config, data);
+	const generated = await parse(current, file, config, data);
 	const content = format ? await format(generated, file) : generated;
 
 	if (content === current) return { path: file, status: "unchanged" };
@@ -182,7 +186,8 @@ function report(
 	if (isAffected && changed.length > 0) {
 		INFO("adding updated files to git stage");
 
-		const files = changed.map((r) => r.path);
+		// stage the file that was written, not a symlink pointing at it
+		const files = changed.map((r) => fs.realpathSync(r.path));
 		cp.execFileSync("git", ["add", "--", ...files], {
 			cwd: root,
 			stdio: "inherit",

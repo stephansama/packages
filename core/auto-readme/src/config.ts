@@ -1,5 +1,7 @@
-import { cosmiconfig, getDefaultSearchPlaces, type Options } from "cosmiconfig";
+import { cosmiconfig, getDefaultSearchPlaces } from "cosmiconfig";
 import deepmerge from "deepmerge";
+import * as fs from "node:fs";
+import path from "node:path";
 import * as toml from "smol-toml";
 import * as z from "zod";
 
@@ -15,22 +17,17 @@ const searchPlaces = getSearchPlaces();
 const loaders = { [".toml"]: loadToml };
 
 export async function loadConfig(arguments_: Partial<Arguments>) {
-	const options: Partial<Options> = { loaders, searchPlaces };
+	const explorer = cosmiconfig(moduleName, { loaders, searchPlaces });
 
-	if (arguments_.config) options.searchPlaces = [arguments_.config];
-
-	const explorer = cosmiconfig(moduleName, options);
-
-	const search = await explorer.search();
+	const search = arguments_.config
+		? await explorer.load(resolveConfigPath(arguments_.config))
+		: await explorer.search();
 
 	if (search) {
 		INFO("found configuration file at: ", search.filepath);
 		INFO("loaded cosmiconfig", search.config);
 	} else {
-		const location = arguments_.config
-			? " at location: " + arguments_.config
-			: "";
-		WARN(`no config file found`, location);
+		WARN("no config file found");
 		INFO("using default configuration");
 	}
 
@@ -79,4 +76,16 @@ function removeUnset(object: object) {
 	return Object.fromEntries(
 		Object.entries(object).filter(([, value]) => value !== undefined),
 	);
+}
+
+/**
+ * Resolve an explicit `--config` path against the working directory. A path
+ * that does not exist is an error instead of silently using the defaults
+ */
+function resolveConfigPath(file: string) {
+	const resolved = path.resolve(file);
+	if (!fs.existsSync(resolved)) {
+		throw new Error(`config file not found: ${resolved}`);
+	}
+	return resolved;
 }

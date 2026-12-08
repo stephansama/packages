@@ -75,6 +75,20 @@ it("skips affected readmes matching ignoreGlobs", () => {
 	]);
 });
 
+it("resolves staged paths against the git root, not the cwd", () => {
+	// git prints paths relative to the repository root
+	mocks.execSync.mockReturnValue("core/pkg/package.json");
+	mocks.existsSync.mockImplementation(
+		(file: string) => file === mockGitRoot + "core/pkg/README.md",
+	);
+	const cwd = vi.spyOn(process, "cwd").mockReturnValue("/somewhere/else");
+
+	const readmes = module.findAffectedMarkdowns(mockGitRoot, {});
+
+	expect(readmes).toEqual([mockGitRoot + "core/pkg/README.md"]);
+	cwd.mockRestore();
+});
+
 it("matches files relative to the root against ignoreGlobs", () => {
 	const config = { ignoreGlobs: ["examples/**", "CHANGELOG.md"] };
 

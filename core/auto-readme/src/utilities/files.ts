@@ -8,6 +8,23 @@ import type { Config } from "../schema";
 
 import { IGNORED_GLOBS, TRAILING_SLASH } from "./constants";
 
+/**
+ * Drop paths that point at the same file (a symlink and its target) so a file
+ * is never generated twice in parallel. Keeps the target when both are listed
+ */
+export async function dedupeByRealpath(paths: string[]) {
+	const byRealpath = new Map<string, string>();
+
+	for (const file of paths.toSorted()) {
+		const realpath = await fsp.realpath(file).catch(() => file);
+		if (!byRealpath.has(realpath) || file === realpath) {
+			byRealpath.set(realpath, file);
+		}
+	}
+
+	return [...byRealpath.values()];
+}
+
 export async function fileExists(file: string) {
 	return await fsp
 		.access(file)

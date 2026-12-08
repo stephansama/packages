@@ -39,11 +39,16 @@ vi.mock("./log", () => ({
 	reportError: mocks.reportError,
 	reportWarning: mocks.reportWarning,
 }));
-vi.mock("./utilities", () => ({
-	findAffectedMarkdowns: mocks.findAffectedMarkdowns,
-	getGitRoot: mocks.getGitRoot,
-	getMarkdownPaths: mocks.getMarkdownPaths,
-}));
+vi.mock("./utilities", async (importOriginal) => {
+	const { dedupeByRealpath } =
+		await importOriginal<typeof import("./utilities")>();
+	return {
+		dedupeByRealpath,
+		findAffectedMarkdowns: mocks.findAffectedMarkdowns,
+		getGitRoot: mocks.getGitRoot,
+		getMarkdownPaths: mocks.getMarkdownPaths,
+	};
+});
 
 const stale = "# demo\n\n<!-- PKG start -->\n<!-- PKG end -->\n";
 const generated = "# demo\n\n<!-- PKG start -->\n\ntable\n\n<!-- PKG end -->\n";
@@ -69,7 +74,9 @@ function setup(
 }
 
 beforeEach(async () => {
-	root = await fsp.mkdtemp(path.join(os.tmpdir(), "auto-readme-run-"));
+	root = await fsp.realpath(
+		await fsp.mkdtemp(path.join(os.tmpdir(), "auto-readme-run-")),
+	);
 	readme = path.join(root, "README.md");
 	await fsp.writeFile(readme, stale);
 
@@ -262,4 +269,45 @@ it("shows a spinner only on an interactive terminal without --verbose", async ()
 	} finally {
 		process.stderr.isTTY = isTTY;
 	}
+});
+
+it("generates a symlinked readme once and stages its target", async () => {
+	const target = path.join(root, "guide.md");
+	const link = path.join(root, "docs", "README.md");
+	await fsp.writeFile(target, stale);
+	await fsp.mkdir(path.dirname(link));
+	await fsp.symlink(target, link);
+	setup({ changes: true });
+	mocks.findAffectedMarkdowns.mockReturnValue([link, target]);
+
+	expect(await run()).toBe(0);
+	expect(mocks.parse).toHaveBeenCalledExactlyOnceWith(
+		stale,
+		target,
+		expect.anything(),
+		expect.anything(),
+	);
+	expect(mocks.execFileSync).toHaveBeenCalledWith(
+		"git",
+		["add", "--", target],
+		expect.anything(),
+	);
+});
+
+it("stages the target when only the symlink is listed", async () => {
+	const target = path.join(root, "guide.md");
+	const link = path.join(root, "docs", "README.md");
+	await fsp.writeFile(target, stale);
+	await fsp.mkdir(path.dirname(link));
+	await fsp.symlink(target, link);
+	setup({ changes: true });
+	mocks.findAffectedMarkdowns.mockReturnValue([link]);
+
+	expect(await run()).toBe(0);
+	expect(await fsp.readFile(target, "utf8")).toBe(generated);
+	expect(mocks.execFileSync).toHaveBeenCalledWith(
+		"git",
+		["add", "--", target],
+		expect.anything(),
+	);
 });

@@ -39,7 +39,8 @@ export function findAffectedMarkdowns(root: string, config: Config) {
 	INFO("Found the following eligible affected files", eligible);
 
 	const md = eligible.map((current) => {
-		return findNearestReadme(root, path.resolve(current));
+		// git prints staged paths relative to the repository root, not the cwd
+		return findNearestReadme(root, path.resolve(root, current));
 	});
 
 	const rootMd = path.join(root, "README.md");

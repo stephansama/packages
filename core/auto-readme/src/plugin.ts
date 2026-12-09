@@ -51,6 +51,12 @@ function dependencyItem(
 	return item;
 }
 
+/** A default that is missing, empty or only whitespace renders nothing */
+function hasDefault(value: unknown) {
+	if (value === undefined || value === null) return false;
+	return typeof value !== "string" || value.trim() !== "";
+}
+
 /**
  * Wrap text in an inline code span, widening the fence if it contains a
  * backtick
@@ -289,10 +295,9 @@ export const autoReadmeRemarkPlugin: Plugin<[Config, ActionData], Root> =
 								isRequired(input.required),
 								key,
 							);
-							const fallback =
-								input.default === undefined
-									? ""
-									: ` (default: ${inlineCode(String(input.default).trim())})`;
+							const fallback = hasDefault(input.default)
+								? ` (default: ${inlineCode(String(input.default).trim())})`
+								: "";
 							const description = input.description
 								?.trim()
 								.replaceAll("\n", "\n  ");
@@ -333,9 +338,9 @@ export const autoReadmeRemarkPlugin: Plugin<[Config, ActionData], Root> =
 						headings.map((heading) => {
 							switch (heading) {
 								case "default": {
-									return input.default === undefined
-										? ""
-										: inlineCode(tableCell(input.default));
+									return hasDefault(input.default)
+										? inlineCode(tableCell(input.default))
+										: "";
 								}
 								case "description": {
 									return tableCell(input.description);

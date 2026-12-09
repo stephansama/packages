@@ -1,5 +1,40 @@
 # @stephansama/auto-readme
 
+## 0.7.0
+
+### Minor Changes
+
+- e10809a: Make failures visible and add a working `--check`
+  - `--check` no longer writes files; it lists out of date readmes and exits with code `1`
+  - errors and warnings are always printed to stderr (not only with `--verbose`) and failures exit with code `1`, including unknown actions such as `<!-- PGK start -->`, `start` markers without an `end`, and errors from plugins (with their cause)
+  - `enableToc` or `enableUsage` alone now applies to readmes without action comments
+  - prettier is resolved from the project instead of `PATH` and formats in memory; when it is missing formatting is skipped with a warning (prettier is now an optional peer dependency)
+  - `--changes` only stages readmes that changed, and skips a missing root readme
+  - `Config` is exported from the package entry, so the documented `import type { Config } from "@stephansama/auto-readme"` works
+  - the spinner is hidden when stderr is not a terminal
+
+- e10809a: Remove the unimplemented `RS` language. Markers such as `<!-- RS-PKG-LIST start -->` now fail with an `Invalid language "RS"` error instead of silently rendering JavaScript output, and staged `Cargo.toml` files no longer trigger a readme update with `--changes`
+- e10809a: Respect `.gitignore` when finding markdown files. Files are listed with `git ls-files`, so readmes ignored by git (any `.gitignore`, `.git/info/exclude` or global excludes), such as build output in `dist/`, are no longer rewritten. Untracked files that are not ignored and force added files are still processed. `tinyglobby` is no longer a dependency
+- e10809a: Smooth out marker and output rough edges
+  - `WORKSPACE-LIST` and `PKG-LIST` render bullet lists (previously a table and an empty section), and `disableMarkdownHeadings` now drops the `### ...` heading of generated sections
+  - markers only match exact action names (`PKG`, `PKG-LIST`, `JS-PKG-LIST`) instead of any comment containing the word
+  - quoted parameters may contain spaces (`title="My schema"`), `path=` no longer matches other parameters that start with `path`, and underscores in paths are kept
+  - workspace links, workspaces and catalogs resolve from the readme's directory instead of the current working directory
+  - ACTION tables leave missing values empty instead of repeating the input name
+  - error messages say which marker or parameter is wrong
+  - `--affectedRegexes` and `--collapseHeadings` are available as flags, and `--help` no longer lists a `--undefined` option
+
+### Patch Changes
+
+- e10809a: Config file values are no longer overridden by cli defaults (`enablePrettier`, `onlyReadmes`, `tocHeading`, `usageHeading` and `defaultLanguage` were always reset), flags passed as `false` such as `--no-enablePrettier` are respected, and an invalid config now prints a readable error naming the file instead of a ZodError stack trace
+- e10809a: Fix path handling
+  - `--config` loads the given file directly, so absolute paths work, and a path that does not exist fails with `config file not found` instead of silently using the defaults
+  - `--changes` and the usage example resolve paths from the git root and the readme, so running from a subdirectory finds the same readmes as running from the root
+  - a symlinked readme and its target are generated once instead of twice in parallel, and `--changes` stages the target file rather than the unchanged symlink
+
+- e10809a: Update `@stephansama/remark-usage` to 11.0.2, which resolves `@babel/preset-typescript` from the plugin instead of the project root. Usage examples no longer fail with "Cannot parse example as JS with Babel" in pnpm workspaces that don't hoist the preset
+- e10809a: Run without a config file: `affectedRegexes` and `collapseHeadings` now default to empty arrays, and the published JSON schema no longer marks every option as required
+
 ## 0.6.2
 
 ### Patch Changes

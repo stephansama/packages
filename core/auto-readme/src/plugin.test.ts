@@ -310,6 +310,42 @@ it("ACTION: leaves missing default and description empty instead of the input na
 	expect(row?.match(/additional/g)).toHaveLength(1);
 });
 
+it("ACTION: leaves empty string defaults empty instead of empty backticks", async () => {
+	const result = await processMarkdown(
+		withZone("ACTION"),
+		defaultConfig,
+		actionData({
+			inputs: {
+				blank: { default: "   ", description: "Blank" },
+				empty: { default: "", description: "Empty" },
+				off: { default: false, description: "Off" },
+			},
+		}),
+	);
+
+	expect(result).not.toContain("``");
+	expect(tableRows(result)).toEqual(
+		expect.arrayContaining([
+			expect.stringMatching(/^\| empty +\| no +\| +\| Empty +\|$/),
+			expect.stringMatching(/^\| blank +\| no +\| +\| Blank +\|$/),
+			expect.stringMatching(/^\| off +\| no +\| `false` +\| Off +\|$/),
+		]),
+	);
+});
+
+it("ACTION: LIST format omits empty string defaults", async () => {
+	const result = await processMarkdown(
+		"<!-- ACTION-LIST start -->\n\n<!-- ACTION-LIST end -->",
+		defaultConfig,
+		actionData({
+			inputs: { empty: { default: "", description: "Empty" } },
+		}),
+	);
+
+	expect(result).not.toContain("default:");
+	expect(result).not.toContain("``");
+});
+
 it("ACTION: escapes pipes and keeps four columns", async () => {
 	const result = await processMarkdown(
 		withZone("ACTION"),

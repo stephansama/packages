@@ -234,7 +234,7 @@ it("ACTION: leaves missing values empty instead of repeating the input name", as
 	expect(row?.split("|").map((cell) => cell.trim())).toEqual([
 		"",
 		"dry-run",
-		"false",
+		"no",
 		"",
 		"Skip changes",
 		"",
@@ -267,6 +267,131 @@ it("ACTION: generates list for LIST format", async () => {
 	expect(result).toContain("- ");
 	expect(result).toContain("token");
 	expect(result).not.toMatch(/\|.*\|/);
+});
+
+function actionData(actionYaml: Record<string, unknown>) {
+	return [
+		{ action: "ACTION", actionYaml, parameters: [] },
+	] as unknown as ActionData;
+}
+
+const tableRows = (result: string) =>
+	result.split("\n").filter((line) => line.startsWith("|"));
+
+const cellCount = (row: string) => row.split(/(?<!\\)\|/).length - 2;
+
+it("ACTION: renders required as yes/no", async () => {
+	const result = await processMarkdown(
+		withZone("ACTION"),
+		defaultConfig,
+		actionData({
+			inputs: {
+				explicit: { description: "Explicit", required: false },
+				missing: { description: "Missing" },
+				token: { description: "Token", required: true },
+			},
+		}),
+	);
+
+	expect(result).toMatch(/\| explicit +\| no +\|/);
+	expect(result).toMatch(/\| missing +\| no +\|/);
+	expect(result).toMatch(/\| token +\| yes +\|/);
+});
+
+it("ACTION: leaves missing default and description empty instead of the input name", async () => {
+	const result = await processMarkdown(
+		withZone("ACTION"),
+		defaultConfig,
+		actionData({ inputs: { additional: {} } }),
+	);
+
+	const [row] = tableRows(result).slice(2);
+	expect(row).toMatch(/^\| additional +\| no +\| +\| +\|$/);
+	expect(row?.match(/additional/g)).toHaveLength(1);
+});
+
+it("ACTION: escapes pipes and keeps four columns", async () => {
+	const result = await processMarkdown(
+		withZone("ACTION"),
+		defaultConfig,
+		actionData({
+			inputs: {
+				sha: {
+					default:
+						"${{ github.event.pull_request.head.sha || github.sha }}",
+					description: "Commit a | b",
+				},
+			},
+		}),
+	);
+
+	expect(result).toContain(
+		"`${{ github.event.pull_request.head.sha \\|\\| github.sha }}`",
+	);
+	expect(result).toContain(String.raw`Commit a \| b`);
+	for (const row of tableRows(result)) expect(cellCount(row)).toBe(4);
+});
+
+it("ACTION: renders an outputs table when the action declares outputs", async () => {
+	const result = await processMarkdown(
+		withZone("ACTION"),
+		defaultConfig,
+		actionData({
+			inputs: { token: { description: "Token", required: true } },
+			outputs: { url: { description: "Deployed url", value: "x" } },
+		}),
+	);
+
+	expect(result).toContain("### 🧰 Inputs");
+	expect(result).toContain("### 📤 Outputs");
+	expect(result.indexOf("Inputs")).toBeLessThan(result.indexOf("Outputs"));
+	expect(result).toMatch(/\| url +\| Deployed url +\|/);
+});
+
+it("ACTION: omits the outputs section when the action has no outputs", async () => {
+	const result = await processMarkdown(
+		withZone("ACTION"),
+		defaultConfig,
+		actionData({ inputs: { token: { description: "Token" } } }),
+	);
+
+	expect(result).not.toContain("Outputs");
+});
+
+it("ACTION: heading has no stray spaces with emojis disabled", async () => {
+	const result = await processMarkdown(
+		withZone("ACTION"),
+		{ ...defaultConfig, disableEmojis: true },
+		actionData({
+			inputs: { token: { description: "Token" } },
+			outputs: { url: { description: "Url" } },
+		}),
+	);
+
+	expect(result).toContain("### Inputs\n");
+	expect(result).toContain("### Outputs\n");
+	expect(result).not.toMatch(/### {2}/);
+	expect(result).toContain("| Name ");
+});
+
+it("ACTION: LIST format omits missing defaults and lists outputs", async () => {
+	const result = await processMarkdown(
+		"<!-- ACTION-LIST start -->\n\n<!-- ACTION-LIST end -->",
+		defaultConfig,
+		actionData({
+			inputs: {
+				optional: { description: "Optional" },
+				sha: { default: "a || b", description: "Sha", required: true },
+			},
+			outputs: { url: { description: "Url" } },
+		}),
+	);
+
+	expect(result).not.toContain("undefined");
+	expect(result).toContain("(default: `a || b`)");
+	expect(result.indexOf("sha")).toBeLessThan(result.indexOf("optional"));
+	expect(result).toContain("### 📤 Outputs");
+	expect(result).toContain("Url");
 });
 
 // PKG zone
@@ -871,8 +996,8 @@ it("ACTION-LIST: lists required inputs first and omits missing defaults", async 
 	);
 
 	expect(result.indexOf("token")).toBeLessThan(result.indexOf("dry-run"));
-	expect(result).toContain("(default: secret)");
-	expect(result).toMatch(/dry-run:\n/);
+	expect(result).toContain("(default: `secret`)");
+	expect(result).toMatch(/dry-run\n/);
 	expect(result).not.toContain("undefined");
 });
 

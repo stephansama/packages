@@ -1,4 +1,4 @@
-import type { Root } from "mdast";
+import type { Root, RootContent } from "mdast";
 import type { Plugin } from "unified";
 
 import { zone } from "@stephansama/mdast-zone";
@@ -32,10 +32,11 @@ function createHeading(
 	disableEmojis = false,
 	emojis: typeof defaultTemplates.emojis = defaultTemplates.emojis,
 ) {
-	return headings.map(
-		(h) =>
-			`${disableEmojis ? "" : emojis[h] + " "}${h?.at(0)?.toUpperCase() + h?.slice(1)}`,
-	);
+	return headings.map((h) => {
+		const label = h?.at(0)?.toUpperCase() + h?.slice(1);
+		const emoji = disableEmojis ? "" : emojis[h];
+		return emoji ? `${emoji} ${label}` : label;
+	});
 }
 
 /** `PKG-LIST` bullet for one dependency */
@@ -48,6 +49,18 @@ function dependencyItem(
 	let item = `- [${name}](${url}): \`${version}\``;
 	if (isDevelopment) item += " (dev)";
 	return item;
+}
+
+/**
+ * Wrap text in an inline code span, widening the fence if it contains a
+ * backtick
+ */
+function inlineCode(text: string) {
+	return text.includes("`") ? `\`\` ${text} \`\`` : `\`${text}\``;
+}
+
+function isRequired(required: unknown) {
+	return required === true || required === "true";
 }
 
 /**
@@ -79,6 +92,15 @@ function sectionHeading(config: Config, emoji: string, title: string) {
 	let heading = "### ";
 	if (!config.disableEmojis) heading += `${emoji} `;
 	return [heading + title, ""];
+}
+
+/** Single-line GFM table cell text with `|` escaped */
+function tableCell(value: string | undefined) {
+	if (value === undefined) return "";
+	return String(value)
+		.replaceAll(/\s*\n\s*/g, " ")
+		.trim()
+		.replaceAll("|", String.raw`\|`);
 }
 
 function wrapRequired(required: boolean | undefined, input: string) {
@@ -247,20 +269,50 @@ export const autoReadmeRemarkPlugin: Plugin<[Config, ActionData], Root> =
 			}
 
 			const first = data.find((d) => d?.action === "ACTION");
-			const inputs = first?.actionYaml?.inputs || {};
-			const heading = sectionHeading(config, "🧰", "actions");
+			const inputs = Object.entries(first?.actionYaml?.inputs || {});
+			const outputs = Object.entries(first?.actionYaml?.outputs || {});
+			const inputsHeading = sectionHeading(config, "🧰", "Inputs");
+			const outputsHeading = sectionHeading(config, "📤", "Outputs");
 
 			if (options.format === "LIST") {
-				const items = Object.entries(inputs)
-					.toSorted((a) => (a[1].required ? -1 : 1))
-					.map(([key, value]) => {
-						let item = `- ${wrapRequired(value.required, key)}:`;
-						if (value.default !== undefined) {
-							item += ` (default: ${value.default})`;
-						}
-						return `${item}\n\n  ${value.description ?? ""}`;
+				const sections: string[] = [];
+
+				if (inputs.length > 0) {
+					const items = inputs
+						.toSorted(
+							(a, b) =>
+								Number(isRequired(b[1].required)) -
+								Number(isRequired(a[1].required)),
+						)
+						.map(([key, input]) => {
+							const name = wrapRequired(
+								isRequired(input.required),
+								key,
+							);
+							const fallback =
+								input.default === undefined
+									? ""
+									: ` (default: ${inlineCode(String(input.default).trim())})`;
+							const description = input.description
+								?.trim()
+								.replaceAll("\n", "\n  ");
+							return `- ${name}${fallback}${description ? `\n\n  ${description}` : ""}`;
+						});
+					sections.push(...inputsHeading, items.join("\n"));
+				}
+
+				if (outputs.length > 0) {
+					const items = outputs.map(([key, output]) => {
+						const description = output.description
+							?.trim()
+							.replaceAll("\n", "\n  ");
+						return `- ${key}${description ? `\n\n  ${description}` : ""}`;
 					});
-				const ast = fromMarkdown([...heading, ...items].join("\n"));
+					if (sections.length > 0) sections.push("");
+					sections.push(...outputsHeading, items.join("\n"));
+				}
+
+				const ast = fromMarkdown(sections.join("\n"));
 				return [start, ast, end];
 			}
 
@@ -268,22 +320,69 @@ export const autoReadmeRemarkPlugin: Plugin<[Config, ActionData], Root> =
 				(config.headings?.ACTION?.length && config.headings.ACTION) ||
 				defaultTableHeadings.ACTION!;
 
-			const table = markdownTable([
-				createHeading(
-					headings,
-					config.disableEmojis,
-					config.templates?.emojis,
-				),
-				...Object.entries(inputs).map(([k, v]) =>
-					headings.map((heading) =>
-						heading === "name"
-							? k
-							: String(v[heading as keyof typeof v] ?? ""),
+			const nodes: RootContent[] = [];
+
+			if (inputs.length > 0) {
+				const table = markdownTable([
+					createHeading(
+						headings,
+						config.disableEmojis,
+						config.templates?.emojis,
 					),
-				),
-			]);
-			const ast = fromMarkdown([...heading, table].join("\n"));
-			return [start, ast, end];
+					...inputs.map(([key, input]) =>
+						headings.map((heading) => {
+							switch (heading) {
+								case "default": {
+									return input.default === undefined
+										? ""
+										: inlineCode(tableCell(input.default));
+								}
+								case "description": {
+									return tableCell(input.description);
+								}
+								case "name": {
+									return tableCell(key);
+								}
+								case "required": {
+									return isRequired(input.required)
+										? "yes"
+										: "no";
+								}
+								default: {
+									return "";
+								}
+							}
+						}),
+					),
+				]);
+				nodes.push(...fromMarkdown(inputsHeading.join("\n")).children, {
+					type: "html",
+					value: table,
+				});
+			}
+
+			if (outputs.length > 0) {
+				const table = markdownTable([
+					createHeading(
+						["name", "description"],
+						config.disableEmojis,
+						config.templates?.emojis,
+					),
+					...outputs.map(([key, output]) => [
+						tableCell(key),
+						tableCell(output.description),
+					]),
+				]);
+				nodes.push(
+					...fromMarkdown(outputsHeading.join("\n")).children,
+					{
+						type: "html",
+						value: table,
+					},
+				);
+			}
+
+			return [start, ...nodes, end];
 		});
 
 		zone(tree, createZoneName("WORKSPACE"), function (start, _, end) {

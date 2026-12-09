@@ -4,7 +4,15 @@ export type ActionInput = {
 	required?: boolean;
 };
 
-export type ActionYaml = { inputs?: Record<string, ActionInput> };
+export type ActionOutput = {
+	description?: string;
+	value?: string;
+};
+
+export type ActionYaml = {
+	inputs?: Record<string, ActionInput>;
+	outputs?: Record<string, ActionOutput>;
+};
 
 /** Shield styling shared by a group of badges */
 export type BadgeStyle = {

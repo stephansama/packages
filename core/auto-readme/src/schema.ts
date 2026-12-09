@@ -8,7 +8,7 @@ export const actionsSchema = z
 
 export const formatsSchema = z.enum(["LIST", "TABLE"]).default("TABLE");
 
-export const languageSchema = z.enum(["JS", "RS"]).default("JS");
+export const languageSchema = z.enum(["JS"]).default("JS");
 
 const headingsSchema = z
 	.enum([
@@ -99,7 +99,10 @@ const badgeTemplateSchema = z
 	});
 
 const _configSchema = z.object({
-	affectedRegexes: z.array(z.string().trim()),
+	affectedRegexes: z.array(z.string().trim()).default([]).meta({
+		description:
+			"Extra regular expressions for staged files that should regenerate the nearest readme when running with --changes",
+	}),
 	badgeOptions: z
 		.object({
 			dependencyTypes: badgeDependencyTypeOptionsSchema,
@@ -111,14 +114,17 @@ const _configSchema = z.object({
 			/* eslint-disable-next-line unicorn/no-useless-undefined */
 			templates: badgeTemplateSchema.parse(undefined),
 		}),
-	collapseHeadings: z.array(z.string().trim()),
+	collapseHeadings: z.array(z.string().trim()).default([]).meta({
+		description:
+			"Markdown headings whose sections are wrapped in a collapsed details block",
+	}),
 	defaultLanguage: languageSchema.meta({
 		alias: "l",
 		description: "Default language to infer projects from",
 	}),
 	disableEmojis: z.boolean().default(false).meta({
 		alias: "e",
-		description: "Whether or not to use emojis in markdown table headings",
+		description: "Disable emojis in generated markdown headings",
 	}),
 	disableMarkdownHeadings: z.boolean().default(false).meta({
 		description: "Whether or not to display markdown headings",
@@ -128,7 +134,7 @@ const _configSchema = z.object({
 	}),
 	enableToc: z.boolean().default(false).meta({
 		alias: "t",
-		description: "generate table of contents for readmes",
+		description: "Generate a table of contents for readmes",
 	}),
 	enableUsage: z.boolean().default(false).meta({
 		description: "Whether or not to enable usage plugin",
@@ -140,7 +146,7 @@ const _configSchema = z.object({
 	ignoreGlobs: z.array(z.string().trim()).default([]).meta({
 		alias: "i",
 		description:
-			"Globs relative to the git root of markdown files to skip (node_modules is always ignored)",
+			"Globs relative to the git root of markdown files to skip (files ignored by git and node_modules are always skipped)",
 	}),
 	onlyReadmes: z.boolean().default(true).meta({
 		alias: "r",
@@ -170,7 +176,7 @@ const _configSchema = z.object({
 	}),
 	verbose: z.boolean().default(false).meta({
 		alias: "v",
-		description: "whether or not to display verbose logging",
+		description: "Whether or not to display verbose logging",
 	}),
 });
 

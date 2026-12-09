@@ -12,7 +12,7 @@ import type { Config } from "./schema";
 import type { TemplateContext } from "./utilities";
 
 import { getContrastText } from "./color";
-import { parseComment } from "./comment";
+import { createZoneName, parseComment } from "./comment";
 import { createFindParameter } from "./data";
 import { getSimpleIconColor } from "./icon";
 import { INFO } from "./log";
@@ -38,24 +38,74 @@ function createHeading(
 	);
 }
 
+/** `PKG-LIST` bullet for one dependency */
+function dependencyItem(
+	name: string,
+	version: string,
+	url: string,
+	isDevelopment: boolean,
+) {
+	let item = `- [${name}](${url}): \`${version}\``;
+	if (isDevelopment) item += " (dev)";
+	return item;
+}
+
+/**
+ * Markdown link to a workspace package's readme, relative to the readme being
+ * generated
+ */
+function linkPackage(
+	pkg: { dir: string; packageJson: { name: string } },
+	config: Config,
+	readmeDirectory: string,
+) {
+	const { name } = pkg.packageJson;
+	const scoped = config.removeScope
+		? name.replace(config.removeScope, "")
+		: name;
+	const link = path
+		.relative(readmeDirectory, path.resolve(pkg.dir, "README.md"))
+		.split(path.sep)
+		.join("/");
+	return `[${scoped}](${link})`;
+}
+
+/**
+ * `### <emoji> <title>` section heading lines, or none when
+ * `disableMarkdownHeadings` is set
+ */
+function sectionHeading(config: Config, emoji: string, title: string) {
+	if (config.disableMarkdownHeadings) return [];
+	let heading = "### ";
+	if (!config.disableEmojis) heading += `${emoji} `;
+	return [heading + title, ""];
+}
+
 function wrapRequired(required: boolean | undefined, input: string) {
 	if (!required) return input;
 	return `<b>*${input}</b>`;
 }
 
 export const autoReadmeRemarkPlugin: Plugin<[Config, ActionData], Root> =
-	(config, data) => (tree) => {
-		zone(tree, /.*ZOD.*/gi, function (start, _, end) {
+	(config, data) => (tree, file) => {
+		// links are written relative to the readme being generated
+		const readmeDirectory = file.path
+			? path.dirname(file.path)
+			: process.cwd();
+
+		zone(tree, createZoneName("ZOD"), function (start, _, end) {
 			const zod = data.find((d) => d?.action === "ZOD");
 			if (!zod?.body) {
-				throw new Error("unable to load zod body");
+				throw new Error(
+					"ZOD marker found but no schema was generated, check its path= parameter",
+				);
 			}
 
 			const ast = fromMarkdown(zod.body);
 			return [start, ast, end];
 		});
 
-		zone(tree, /.*BADGE.*/gi, function (start, _, end) {
+		zone(tree, createZoneName("BADGE"), function (start, _, end) {
 			const first = data.find((d) => d?.action === "BADGE");
 			const dependencyTypes = config.badgeOptions?.dependencyTypes || [
 				"dependencies",
@@ -187,25 +237,30 @@ export const autoReadmeRemarkPlugin: Plugin<[Config, ActionData], Root> =
 			return [start, ast, end];
 		});
 
-		zone(tree, /.*ACTION.*/gi, function (start, _, end) {
+		zone(tree, createZoneName("ACTION"), function (start, _, end) {
 			const value = start.type === "html" && start.value;
 			const options = value && parseComment(value);
-			if (!options) throw new Error("not able to parse comment");
+			if (!options) {
+				throw new Error(
+					`not able to parse ACTION marker ${value || "(empty)"}`,
+				);
+			}
 
 			const first = data.find((d) => d?.action === "ACTION");
 			const inputs = first?.actionYaml?.inputs || {};
-			const heading = `### ${config.disableEmojis ? "" : "🧰"} actions`;
+			const heading = sectionHeading(config, "🧰", "actions");
 
 			if (options.format === "LIST") {
-				const body =
-					`${heading}\n` +
-					Object.entries(inputs)
-						.toSorted((a) => (a[1].required ? -1 : 1))
-						.map(([key, value]) => {
-							return `- ${wrapRequired(value.required, key)}: (default: ${value.default})\n\n${value.description}`;
-						})
-						.join("\n");
-				const ast = fromMarkdown(body);
+				const items = Object.entries(inputs)
+					.toSorted((a) => (a[1].required ? -1 : 1))
+					.map(([key, value]) => {
+						let item = `- ${wrapRequired(value.required, key)}:`;
+						if (value.default !== undefined) {
+							item += ` (default: ${value.default})`;
+						}
+						return `${item}\n\n  ${value.description ?? ""}`;
+					});
+				const ast = fromMarkdown([...heading, ...items].join("\n"));
 				return [start, ast, end];
 			}
 
@@ -220,17 +275,18 @@ export const autoReadmeRemarkPlugin: Plugin<[Config, ActionData], Root> =
 					config.templates?.emojis,
 				),
 				...Object.entries(inputs).map(([k, v]) =>
-					headings
-						.map((heading) => v[heading as keyof typeof v] || k)
-						.map(String),
+					headings.map((heading) =>
+						heading === "name"
+							? k
+							: String(v[heading as keyof typeof v] ?? ""),
+					),
 				),
 			]);
-			const body = [heading, "", table].join("\n");
-			const ast = fromMarkdown(body);
+			const ast = fromMarkdown([...heading, table].join("\n"));
 			return [start, ast, end];
 		});
 
-		zone(tree, /.*WORKSPACE.*/gi, function (start, _, end) {
+		zone(tree, createZoneName("WORKSPACE"), function (start, _, end) {
 			const value = start.type === "html" && start.value;
 			const comment = value && parseComment(value);
 			const workspace = data.find((d) => d?.action === "WORKSPACE");
@@ -241,8 +297,23 @@ export const autoReadmeRemarkPlugin: Plugin<[Config, ActionData], Root> =
 					config.headings?.WORKSPACE) ||
 				defaultTableHeadings.WORKSPACE!;
 
+			const visible = packages.filter((pkg) =>
+				config.onlyShowPublicPackages ? !pkg.packageJson.private : true,
+			);
+
+			const heading = sectionHeading(config, "🏭", "workspace");
+
 			if (comment && comment.format === "LIST") {
-				// throw new Error("List is currently not su")
+				const items = visible.map((pkg) => {
+					const { description } = pkg.packageJson as {
+						description?: string;
+					};
+					let item = `- ${linkPackage(pkg, config, readmeDirectory)}`;
+					if (description) item += `: ${description}`;
+					return item;
+				});
+				const ast = fromMarkdown([...heading, ...items].join("\n"));
+				return [start, ast, end];
 			}
 
 			const tableHeadings = createHeading(
@@ -253,51 +324,51 @@ export const autoReadmeRemarkPlugin: Plugin<[Config, ActionData], Root> =
 
 			const table = markdownTable([
 				tableHeadings || [],
-				...packages
-					.filter((pkg) =>
-						config.onlyShowPublicPackages
-							? !pkg.packageJson.private
-							: true,
-					)
-					.map((pkg) => {
-						const { name } = pkg.packageJson;
-						return headings?.map((heading) => {
-							if (heading === "name") {
-								const scoped = config.removeScope
-									? name.replace(config.removeScope, "")
-									: name;
-								return `[${scoped}](${path.relative(
-									process.cwd(),
-									path.resolve(pkg.dir, "README.md"),
+				...visible.map((pkg) => {
+					const { name } = pkg.packageJson;
+					return headings?.map((heading) => {
+						switch (heading) {
+							case "description": {
+								return (
+									(
+										pkg.packageJson as {
+											description?: string;
+										}
+									)?.description ?? ""
+								);
+							}
+							case "downloads": {
+								return `![npm downloads](${templates.downloadImage(
+									{
+										name,
+									},
 								)})`;
 							}
-							if (heading === "version") {
+							case "name": {
+								return linkPackage(
+									pkg,
+									config,
+									readmeDirectory,
+								);
+							}
+							case "version": {
 								return `![npm version image](${templates.versionImage(
 									{ uri_name: encodeURIComponent(name) },
 								)})`;
 							}
-							if (heading === "downloads") {
-								return `![npm downloads](${templates.downloadImage(
-									{ name },
-								)})`;
+							default: {
+								return "";
 							}
-							if (heading === "description") {
-								return (
-									pkg.packageJson as { description?: string }
-								)?.description;
-							}
-							return ``;
-						});
-					}),
+						}
+					});
+				}),
 			]);
 
-			const heading = `### ${config.disableEmojis ? "" : "🏭"} workspace`;
-			const body = [heading, "", table].join("\n");
-			const ast = fromMarkdown(body);
+			const ast = fromMarkdown([...heading, table].join("\n"));
 			return [start, ast, end];
 		});
 
-		zone(tree, /.*PKG.*/gi, function (start, _, end) {
+		zone(tree, createZoneName("PKG"), function (start, _, end) {
 			const value = start.type === "html" && start.value;
 			const comment = value && parseComment(value);
 			const first = data.find((d) => d?.action === "PKG");
@@ -306,8 +377,30 @@ export const autoReadmeRemarkPlugin: Plugin<[Config, ActionData], Root> =
 				(config.headings?.PKG?.length && config.headings?.PKG) ||
 				defaultTableHeadings.PKG!;
 
+			const { dependencies = {}, devDependencies = {} } =
+				first?.pkgJson || {};
+			const heading = sectionHeading(config, "📦", "packages");
+
 			if (comment && comment.format === "LIST") {
-				const ast = fromMarkdown("");
+				const items = [
+					...Object.entries(dependencies).map(([name, version]) =>
+						dependencyItem(
+							name,
+							version,
+							templates.registryUrl({ name }),
+							false,
+						),
+					),
+					...Object.entries(devDependencies).map(([name, version]) =>
+						dependencyItem(
+							name,
+							version,
+							templates.registryUrl({ name }),
+							true,
+						),
+					),
+				];
+				const ast = fromMarkdown([...heading, ...items].join("\n"));
 				return [start, ast, end];
 			}
 
@@ -315,32 +408,34 @@ export const autoReadmeRemarkPlugin: Plugin<[Config, ActionData], Root> =
 				return function ([name, version]: [string, string]) {
 					const url = templates.registryUrl({ name });
 					return headings.map((key) => {
-						if (key === "devDependency") {
-							if (config.disableEmojis) {
-								return `\`${isDevelopment}\``;
+						switch (key) {
+							case "devDependency": {
+								if (config.disableEmojis) {
+									return `\`${isDevelopment}\``;
+								}
+								return isDevelopment ? "⌨️" : "👥";
 							}
-							return `${isDevelopment ? "⌨️" : "👥"}`;
-						}
-						if (key === "name") {
-							return `[${name}](${url})`;
-						}
-						if (key === "version") {
-							if (
-								["workspace", "catalog", "*"].some((type) =>
-									version.includes(type),
-								)
-							) {
-								return `\`${version}\``;
+							case "name": {
+								return `[${name}](${url})`;
 							}
+							case "version": {
+								if (
+									["workspace", "catalog", "*"].some((type) =>
+										version.includes(type),
+									)
+								) {
+									return `\`${version}\``;
+								}
 
-							return `![npm version](${templates.versionImage({ uri_name: encodeURIComponent(name) })})`;
+								return `![npm version](${templates.versionImage({ uri_name: encodeURIComponent(name) })})`;
+							}
+							default: {
+								return "";
+							}
 						}
 					});
 				};
 			}
-
-			const { dependencies = {}, devDependencies = {} } =
-				first?.pkgJson || {};
 
 			const table = markdownTable([
 				createHeading(
@@ -352,9 +447,7 @@ export const autoReadmeRemarkPlugin: Plugin<[Config, ActionData], Root> =
 				...Object.entries(dependencies).map(mapDependencies(false)),
 			]);
 
-			const heading = `### ${config.disableEmojis ? "" : "📦"} packages`;
-			const body = [heading, "", table].join("\n");
-			const tableAst = fromMarkdown(body);
+			const tableAst = fromMarkdown([...heading, table].join("\n"));
 
 			return [start, tableAst, end];
 		});
@@ -366,7 +459,7 @@ function loadTemplates(
 	keyof NonNullable<Config["templates"]>,
 	(context: Partial<TemplateContext>) => string
 > {
-	if (!templates) throw new Error("failed to load templates");
+	if (!templates) throw new Error("templates are missing from the config");
 
 	// eslint-disable-next-line @typescript-eslint/no-unsafe-return
 	return Object.fromEntries(

@@ -29,7 +29,7 @@ export default defineConfig({
 	hooks: {
 		async "build:before"() {
 			const { configSchema } = await import("./src/schema.ts");
-			const jsonSchema = z.toJSONSchema(configSchema);
+			const jsonSchema = z.toJSONSchema(configSchema, { io: "input" });
 			const jsonSchemaFile = JSON.stringify(jsonSchema);
 			const jsonSchemaPath = path.join("./dist", "schema.json");
 			await fs.promises.mkdir(path.dirname(jsonSchemaPath), {

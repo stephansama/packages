@@ -1,4 +1,5 @@
 import remarkUsage from "@stephansama/remark-usage";
+import path from "node:path";
 import remarkCodeImport from "remark-code-import";
 import remarkCollapse from "remark-collapse";
 import remarkToc from "remark-toc";
@@ -63,7 +64,7 @@ const baseConfig: Config = {
 const noData: ActionData = [];
 
 async function parse(config: Config = baseConfig, data: ActionData = noData) {
-	return module.parse("# content", "/test/README.md", "/test", config, data);
+	return module.parse("# content", "/test/README.md", config, data);
 }
 
 it("always registers autoReadmeRemarkPlugin, remarkCodeImport and remarkGithubAlert", async () => {
@@ -181,4 +182,34 @@ it("returns the processed markdown string", async () => {
 	const result = await parse();
 
 	expect(result).toBe("# result");
+});
+
+it("resolves the example from the readme directory regardless of the cwd", async () => {
+	mocks.createFindParameter.mockReturnValue(
+		vi.fn().mockReturnValue("./example/index.ts"),
+	);
+
+	const data = [{ action: "USAGE", parameters: [] }] as unknown as ActionData;
+	await parse(baseConfig, data);
+
+	const example = path.resolve("/test/example/index.ts");
+	expect(mocks.fileExists).toHaveBeenCalledWith(example);
+	expect(mocks.pipeline.use).toHaveBeenCalledWith(remarkUsage, {
+		example: path.relative(process.cwd(), example),
+		heading: "Usage",
+	});
+});
+
+it("prefers the path= parameter over the usageFile config", async () => {
+	mocks.createFindParameter.mockReturnValue(
+		vi.fn().mockReturnValue("./local.ts"),
+	);
+
+	const config: Config = { ...baseConfig, usageFile: "./project.ts" };
+	const data = [{ action: "USAGE", parameters: [] }] as unknown as ActionData;
+	await parse(config, data);
+
+	expect(mocks.fileExists).toHaveBeenCalledWith(
+		path.resolve("/test/local.ts"),
+	);
 });

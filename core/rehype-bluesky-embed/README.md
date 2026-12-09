@@ -19,6 +19,8 @@ A rehype plugin that turns links to Bluesky posts into embedded posts.
 - [How it works](#how-it-works)
 - [Installation](#installation)
 - [Usage](#usage)
+  - [unified](#unified)
+  - [Astro](#astro)
 - [Options](#options)
 - [With remark-oembed](#with-remark-oembed)
 - [Notes](#notes)
@@ -74,27 +76,29 @@ import { unified } from "unified";
 
 import blueskyEmbed from "@stephansama/rehype-bluesky-embed";
 
-const file = await unified()
-  .use(rehypeParse, { fragment: true })
-  .use(blueskyEmbed)
-  .use(rehypeStringify)
-  .process(
-    '<p><a href="https://bsky.app/profile/bsky.app/post/3l6oveex3ii2l">https://bsky.app/profile/bsky.app/post/3l6oveex3ii2l</a></p>',
-  );
+export async function pipeline() {
+  const file = await unified()
+    .use(rehypeParse, { fragment: true })
+    .use(blueskyEmbed, { colorMode: "dark", script: false })
+    .use(rehypeStringify)
+    .process(
+      '<p><a href="https://bsky.app/profile/bsky.app/post/3l6oveex3ii2l">https://bsky.app/profile/bsky.app/post/3l6oveex3ii2l</a></p>',
+    );
+
+  console.info(String(file));
+}
 ```
 
 ### Astro
 
+Add the plugin to `markdown.rehypePlugins` in `astro.config.mjs`:
+
 ```typescript
-import { defineConfig } from "astro/config";
-
-import blueskyEmbed from "@stephansama/rehype-bluesky-embed";
-
-export default defineConfig({
+export default {
   markdown: {
     rehypePlugins: [[blueskyEmbed, { script: false }]],
   },
-});
+};
 ```
 
 ## Options

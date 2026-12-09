@@ -1,3 +1,5 @@
+// ### unified
+
 import rehypeParse from "rehype-parse";
 import rehypeStringify from "rehype-stringify";
 import { unified } from "unified";
@@ -15,3 +17,13 @@ export async function pipeline() {
 
 	console.info(String(file));
 }
+
+// ### Astro
+//
+// Add the plugin to `markdown.rehypePlugins` in `astro.config.mjs`:
+
+export default {
+	markdown: {
+		rehypePlugins: [[blueskyEmbed, { script: false }]],
+	},
+};

@@ -16,7 +16,7 @@ export async function loadActionYaml(baseDirectory: string) {
 
 	if (!actualPath) {
 		const locations = [actionYmlPath, actionYamlPath];
-		const error = `no yaml file found at locations: ${locations.join(",")}`;
+		const error = `ACTION marker needs an action.yml or action.yaml next to the readme, looked for ${locations.join(" and ")}`;
 		throw new Error(error);
 	}
 

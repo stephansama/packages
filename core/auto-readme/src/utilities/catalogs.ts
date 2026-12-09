@@ -5,9 +5,9 @@ import * as yaml from "yaml";
 
 import type { BunWorkspace, LoadedCatalogs, Workspace } from "./types";
 
-/** Load pnpm (or bun) catalogs from the workspace root */
-export async function loadCatalogs(): Promise<LoadedCatalogs> {
-	const { rootDir } = await findRoot(process.cwd());
+/** Load pnpm (or bun) catalogs from the workspace root containing `cwd` */
+export async function loadCatalogs(cwd: string): Promise<LoadedCatalogs> {
+	const { rootDir } = await findRoot(cwd);
 	const pnpmWorkspacePath = path.join(rootDir, "pnpm-workspace.yaml");
 
 	if (fs.existsSync(pnpmWorkspacePath)) {

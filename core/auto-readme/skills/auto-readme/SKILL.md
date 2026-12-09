@@ -9,7 +9,7 @@ description: >
   --changes to process only modified READMEs.
 type: core
 library: "@stephansama/auto-readme"
-library_version: "1.0.0"
+library_version: "0.6.2"
 sources:
   - stephansama/packages:core/auto-readme/src/comment.ts
   - stephansama/packages:core/auto-readme/src/data.ts
@@ -52,7 +52,7 @@ Add configuration to `package.json`:
 
 Or use a standalone config file (`.autoreadmerc.json`, `.config/autoreadmerc.ts`, `autoreadme.config.ts`, etc.).
 
-Skip markdown files with `ignoreGlobs` (globs relative to the git root, also applied to `--changes`; `node_modules` is always ignored):
+Files ignored by git (any `.gitignore`, `.git/info/exclude`, global excludes) and `node_modules` are never processed. Skip other markdown files with `ignoreGlobs` (globs relative to the git root, also applied to `--changes`):
 
 ```json
 {
@@ -121,7 +121,19 @@ Generates shields.io badges for the dependencies in the nearest `package.json` (
 auto-readme --changes
 ```
 
-`--changes` (`-g`) only processes README files that are modified in the current git changeset. Use in pre-commit hooks to avoid re-processing the entire repo on every commit.
+`--changes` (`-g`) only processes the README nearest to each staged file (plus the root README) and stages the READMEs it changed. Use in pre-commit hooks to avoid re-processing the entire repo on every commit.
+
+### CI check
+
+```sh
+auto-readme --check
+```
+
+`--check` (`-k`) writes nothing; it lists out of date READMEs and exits with code `1`. Errors (unknown actions, unpaired markers, missing files) are always printed to stderr and exit with code `1`; `--verbose` adds debug logging and stack traces.
+
+### List formats
+
+`WORKSPACE-LIST`, `PKG-LIST` and `ACTION-LIST` render bullet lists instead of tables. Set `disableMarkdownHeadings` to drop the `### ...` heading above each generated section.
 
 ## Common Mistakes
 
@@ -141,7 +153,7 @@ Correct:
 <!-- ZOD end -->
 ```
 
-The ZOD action only supports TABLE format. Specifying LIST (e.g. `ZOD-LIST`) throws `"cannot display zod in list format"` at pipeline execution time.
+The ZOD action only supports TABLE format. Specifying LIST (e.g. `ZOD-LIST`) fails with `ZOD-LIST is not supported`.
 
 Source: `core/auto-readme/src/data.ts`
 
@@ -161,7 +173,7 @@ Correct:
 <!-- ZOD end -->
 ```
 
-The ZOD data loader requires `path=` to locate the schema file. Without it, auto-readme throws `"no path found for zod table at markdown file <file>"`.
+The ZOD data loader requires `path=` to locate the schema file. Without it, auto-readme fails with `ZOD marker is missing a path`. Quote values that contain spaces: `title="My schema"`.
 
 Source: `core/auto-readme/src/data.ts`
 
@@ -206,6 +218,6 @@ Correct:
 <!-- WORKSPACE end -->
 ```
 
-The `remark-zone` processor requires matched `start`/`end` pairs. Unmatched or duplicated markers cause the zone transform to silently skip or corrupt the section without an error.
+Every `start` needs a matching `end` of the same action. Unpaired or nested markers, and unknown actions such as `<!-- PGK start -->`, fail the run with an error naming the file and line; nothing in that file is written.
 
 Source: `core/auto-readme/src/plugin.ts`

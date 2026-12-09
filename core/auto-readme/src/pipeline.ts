@@ -18,7 +18,6 @@ import { fileExists } from "./utilities";
 export async function parse(
 	file: string,
 	filepath: string,
-	root: string,
 	config: Config,
 	data: ActionData,
 ) {
@@ -31,21 +30,15 @@ export async function parse(
 
 	if (usage?.action === "USAGE" || config.enableUsage) {
 		const find = createFindParameter(usage?.parameters || []);
-		const examplePath = find("path");
-		const dirname = path.dirname(filepath);
-		const resolvePath = examplePath && path.resolve(dirname, examplePath);
-		const relativeProjectPath =
-			config.usageFile &&
-			path.relative(root, path.resolve(dirname, config.usageFile));
+		const examplePath = find("path") || config.usageFile;
 		const example =
-			(examplePath && resolvePath && path.relative(root, resolvePath)) ||
-			relativeProjectPath ||
-			undefined;
+			examplePath && path.resolve(path.dirname(filepath), examplePath);
 
 		if (example && (await fileExists(example))) {
 			INFO("generating usage section");
+			// remark-usage resolves the example against the cwd of the file
 			pipeline.use(remarkUsage, {
-				example,
+				example: path.relative(process.cwd(), example),
 				heading: config.usageHeading,
 			});
 		} else {

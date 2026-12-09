@@ -7,12 +7,8 @@ import { configSchema } from "./schema";
 
 export type Arguments = Awaited<ReturnType<typeof parseArguments>>;
 
-const complexOptions = [
-	"affectedRegexes",
-	"collapseHeadings",
-	"headings",
-	"templates",
-] as const;
+/** Object options that can only be set in a config file */
+const complexOptions = ["headings", "templates"] as const;
 
 type ComplexOptions = (typeof complexOptions)[number];
 
@@ -21,13 +17,15 @@ const arguments_ = {
 	changes: {
 		alias: "g",
 		default: false,
-		description: "Check only changed git files",
+		description:
+			"Only update readmes nearest to staged files (and the root readme), then stage them",
 		type: "boolean",
 	},
 	check: {
 		alias: "k",
 		default: false,
-		description: "Do not write to files. Only check for changes",
+		description:
+			"Do not write to files. Exit with code 1 when a file is out of date",
 		type: "boolean",
 	},
 	config: { alias: "c", description: "Path to config file", type: "string" },
@@ -56,10 +54,8 @@ function zodToYargs(): Omit<
 	const { shape } = configSchema.unwrap();
 	const entries = Object.entries(shape).map(([key, value]) => {
 		if (complexOptions.includes(key as ComplexOptions)) return [];
-		// @ts-expect-error STE-71
 		if (value.def.innerType instanceof z.ZodObject) return [];
 		const meta = value.meta();
-		// @ts-expect-error STE-71
 		const { innerType } = value.def;
 		const isBoolean = innerType instanceof z.ZodBoolean;
 		const isNumber = innerType instanceof z.ZodNumber;
@@ -71,12 +67,14 @@ function zodToYargs(): Omit<
 			(isBoolean && "boolean") ||
 			"string";
 
-		const options: Options = {
-			// @ts-expect-error STE-71
-			// eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-			default: value.def.defaultValue,
-			type: yargType,
-		};
+		// no yargs default: zod applies defaults after merging, so an unset
+		// flag never overrides the config file
+		const defaultValue: unknown = value.def.defaultValue;
+		const options: Options = { type: yargType };
+
+		if (defaultValue !== undefined) {
+			options.defaultDescription = JSON.stringify(defaultValue);
+		}
 
 		if (meta?.alias) options.alias = meta.alias as string;
 		if (meta?.description) options.description = meta.description;
@@ -84,6 +82,7 @@ function zodToYargs(): Omit<
 		return [key, options];
 	});
 
+	// skipped options map to an empty entry, which would become `--undefined`
 	// eslint-disable-next-line @typescript-eslint/no-unsafe-return
-	return Object.fromEntries(entries);
+	return Object.fromEntries(entries.filter((entry) => entry.length > 0));
 }

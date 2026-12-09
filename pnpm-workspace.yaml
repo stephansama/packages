@@ -179,7 +179,7 @@ catalogs:
     prettier-plugin-svelte: 3.4.1
     prettier-plugin-tailwindcss: 0.7.2
   remark:
-    '@stephansama/remark-usage': 11.0.1
+    '@stephansama/remark-usage': 11.0.2
     remark: 15.0.1
     remark-code-import: 1.2.0
     remark-collapse: 0.1.2
@@ -250,3 +250,6 @@ allowBuilds:
   workerd: false
   core-js: set this to true or false
   puppeteer: set this to true or false
+
+minimumReleaseAgeExclude:
+  - '@stephansama/remark-usage@11.0.2'

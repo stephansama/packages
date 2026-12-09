@@ -1,6 +1,9 @@
-import { cosmiconfig, getDefaultSearchPlaces, type Options } from "cosmiconfig";
+import { cosmiconfig, getDefaultSearchPlaces } from "cosmiconfig";
 import deepmerge from "deepmerge";
+import * as fs from "node:fs";
+import path from "node:path";
 import * as toml from "smol-toml";
+import * as z from "zod";
 
 import type { Arguments } from "./arguments";
 
@@ -14,34 +17,38 @@ const searchPlaces = getSearchPlaces();
 const loaders = { [".toml"]: loadToml };
 
 export async function loadConfig(arguments_: Partial<Arguments>) {
-	const options: Partial<Options> = { loaders, searchPlaces };
+	const explorer = cosmiconfig(moduleName, { loaders, searchPlaces });
 
-	if (arguments_.config) options.searchPlaces = [arguments_.config];
-
-	const explorer = cosmiconfig(moduleName, options);
-
-	const search = await explorer.search();
+	const search = arguments_.config
+		? await explorer.load(resolveConfigPath(arguments_.config))
+		: await explorer.search();
 
 	if (search) {
 		INFO("found configuration file at: ", search.filepath);
 		INFO("loaded cosmiconfig", search.config);
 	} else {
-		const location = arguments_.config
-			? " at location: " + arguments_.config
-			: "";
-		WARN(`no config file found`, location);
+		WARN("no config file found");
 		INFO("using default configuration");
 	}
 
-	arguments_ = removeFalsy(arguments_);
+	arguments_ = removeUnset(arguments_);
 
 	INFO("merging config with args", arguments_);
 
-	return configSchema.parse(
+	const result = configSchema.safeParse(
 		deepmerge((search?.config as object) || {}, arguments_, {
 			arrayMerge: (_, sourceArray) => sourceArray as unknown[],
 		}),
 	);
+
+	if (!result.success) {
+		const source = search?.filepath ?? "cli arguments";
+		throw new Error(
+			`invalid configuration in ${source}\n${z.prettifyError(result.error)}`,
+		);
+	}
+
+	return result.data;
 }
 
 export function loadToml(_filepath: string, content: string) {
@@ -61,19 +68,24 @@ function getSearchPlaces() {
 	];
 }
 
-function isEmpty(value: unknown) {
-	return !value || (Array.isArray(value) && value.length === 0);
+/**
+ * Drop cli values that were not passed. Explicit values, including `false`, `0`
+ * and empty strings, override the config file
+ */
+function removeUnset(object: object) {
+	return Object.fromEntries(
+		Object.entries(object).filter(([, value]) => value !== undefined),
+	);
 }
 
 /**
- * Drop falsy values and empty arrays so empty cli defaults do not override the
- * config file (truthy cli defaults still take precedence)
+ * Resolve an explicit `--config` path against the working directory. A path
+ * that does not exist is an error instead of silently using the defaults
  */
-function removeFalsy(object: object) {
-	return Object.fromEntries(
-		// @ts-expect-error some sort of mismatch
-		Object.entries(object)
-			.map(([k, v]) => (isEmpty(v) ? false : [k, v]))
-			.filter(Boolean),
-	);
+function resolveConfigPath(file: string) {
+	const resolved = path.resolve(file);
+	if (!fs.existsSync(resolved)) {
+		throw new Error(`config file not found: ${resolved}`);
+	}
+	return resolved;
 }

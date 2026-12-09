@@ -5,14 +5,22 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { AstComments } from "./comment";
 
-import { loadActionData } from "./data";
+import { createFindParameter, loadActionData } from "./data";
+
+const mocks = vi.hoisted(() => ({
+	getPackages: vi.fn(),
+	// eslint-disable-next-line unicorn/no-useless-undefined
+	loadCatalogs: vi.fn().mockResolvedValue(undefined),
+	zod2md: vi.fn(),
+}));
 
 vi.mock("./log", () => ({ ERROR: vi.fn(), INFO: vi.fn(), WARN: vi.fn() }));
 vi.mock("./utilities", async (importOriginal) => ({
 	...(await importOriginal<typeof import("./utilities")>()),
-	// eslint-disable-next-line unicorn/no-useless-undefined
-	loadCatalogs: vi.fn().mockResolvedValue(undefined),
+	loadCatalogs: mocks.loadCatalogs,
 }));
+vi.mock("@manypkg/get-packages", () => ({ getPackages: mocks.getPackages }));
+vi.mock("zod2md", () => ({ zod2md: mocks.zod2md }));
 
 let directory: string;
 
@@ -268,4 +276,162 @@ it("MCP: ignores malformed server entries", async () => {
 	);
 
 	expect(await loadServers()).toEqual({ ok: { command: "x" } });
+});
+
+it.each([
+	[['path="./my_schema.ts"'], "path", "./my_schema.ts"],
+	[["path=./schema.ts"], "path", "./schema.ts"],
+	[["pathname=./other.ts", "path=./schema.ts"], "path", "./schema.ts"],
+	[["pathname=./other.ts"], "path", undefined],
+	[['title="My schema"'], "title", "My schema"],
+	[["collapse=20"], "collapse", "20"],
+])("createFindParameter %j %s", (parameters, name, expected) => {
+	expect(createFindParameter(parameters)(name)).toBe(expected);
+});
+
+function comment(
+	action: AstComments[number]["action"],
+	parameters: string[] = [],
+	format: AstComments[number]["format"] = "TABLE",
+): AstComments {
+	return [{ action, format, isStart: true, language: "JS", parameters }];
+}
+
+it("only loads data for start markers", async () => {
+	const readme = path.join(directory, "README.md");
+	const [start] = comment("USAGE");
+
+	const result = await loadActionData(
+		[start, { ...start, isStart: false }],
+		readme,
+		directory,
+	);
+
+	expect(result).toEqual([{ action: "USAGE", parameters: [] }]);
+});
+
+it("PKG: reads package.json and catalogs relative to the readme", async () => {
+	const readme = path.join(directory, "README.md");
+
+	const [result] = await loadActionData(comment("PKG"), readme, directory);
+
+	expect(result).toMatchObject({ action: "PKG", pkgJson: { name: "demo" } });
+	expect(mocks.loadCatalogs).toHaveBeenCalledWith(directory);
+});
+
+it("PKG: reads the package.json at path=", async () => {
+	await write("other/package.json", JSON.stringify({ name: "other" }));
+	const readme = path.join(directory, "README.md");
+
+	const [result] = await loadActionData(
+		comment("PKG", ['path="./other"']),
+		readme,
+		directory,
+	);
+
+	expect(result).toMatchObject({ pkgJson: { name: "other" } });
+});
+
+it("WORKSPACE: loads packages from the readme directory", async () => {
+	const workspaces = { packages: [] };
+	mocks.getPackages.mockResolvedValue(workspaces);
+	await write("pnpm-workspace.yaml", "packages: []");
+	const readme = path.join(directory, "README.md");
+
+	const [result] = await loadActionData(
+		comment("WORKSPACE"),
+		readme,
+		directory,
+	);
+
+	expect(mocks.getPackages).toHaveBeenCalledWith(directory);
+	expect(result).toMatchObject({
+		action: "WORKSPACE",
+		isPnpm: true,
+		root: directory,
+		workspaces,
+	});
+});
+
+it("ZOD: renders the schema at path= with an unquoted title", async () => {
+	mocks.zod2md.mockResolvedValue("# My schema");
+	const readme = path.join(directory, "README.md");
+
+	const [result] = await loadActionData(
+		comment("ZOD", ["path=./schema.ts", "title=My_schema"]),
+		readme,
+		directory,
+	);
+
+	expect(mocks.zod2md).toHaveBeenCalledWith({
+		entry: path.join(directory, "schema.ts"),
+		title: "My schema",
+	});
+	expect(result).toMatchObject({ action: "ZOD", body: "# My schema" });
+});
+
+it("ZOD: defaults the title", async () => {
+	mocks.zod2md.mockResolvedValue("");
+	const readme = path.join(directory, "README.md");
+
+	await loadActionData(
+		comment("ZOD", ["path=./schema.ts"]),
+		readme,
+		directory,
+	);
+
+	expect(mocks.zod2md).toHaveBeenCalledWith(
+		expect.objectContaining({ title: "Zod Schema" }),
+	);
+});
+
+it("ZOD: explains that the list format is not supported", async () => {
+	const readme = path.join(directory, "README.md");
+
+	await expect(
+		loadActionData(comment("ZOD", [], "LIST"), readme, directory),
+	).rejects.toThrow("ZOD-LIST is not supported");
+});
+
+it("ZOD: explains how to pass a missing path", async () => {
+	const readme = path.join(directory, "README.md");
+
+	await expect(
+		loadActionData(comment("ZOD"), readme, directory),
+	).rejects.toThrow("ZOD marker is missing a path");
+});
+
+it("names an action that has no loader", async () => {
+	const readme = path.join(directory, "README.md");
+
+	await expect(
+		loadActionData(
+			comment("NOPE" as AstComments[number]["action"]),
+			readme,
+			directory,
+		),
+	).rejects.toThrow("action NOPE is not implemented");
+});
+
+it("ACTION: explains where action.yml was looked for", async () => {
+	const readme = path.join(directory, "README.md");
+
+	await expect(
+		loadActionData(comment("ACTION"), readme, directory),
+	).rejects.toThrow("ACTION marker needs an action.yml or action.yaml");
+});
+
+it("ACTION: loads action.yml next to the readme", async () => {
+	await write(
+		"action.yml",
+		"inputs:\n  token:\n    description: GitHub token\n    required: true\n",
+	);
+	const readme = path.join(directory, "README.md");
+
+	const [result] = await loadActionData(comment("ACTION"), readme, directory);
+
+	expect(result).toMatchObject({
+		action: "ACTION",
+		actionYaml: { inputs: { token: { required: true } } },
+	});
 });

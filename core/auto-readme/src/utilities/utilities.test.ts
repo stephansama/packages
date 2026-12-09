@@ -10,19 +10,12 @@ const mocks = vi.hoisted(() => ({
 	access: vi.fn().mockResolvedValue(undefined),
 	execSync: vi.fn(),
 	existsSync: vi.fn(),
-	glob: vi.fn(),
-	isSymbolicLink: vi.fn(),
-	lstat: vi.fn(() => ({ isSymbolicLink: mocks.isSymbolicLink })),
-	readlink: vi.fn(),
 }));
 
 vi.mock("node:child_process", () => ({ execSync: mocks.execSync }));
 vi.mock("node:fs", () => ({ existsSync: mocks.existsSync }));
-vi.mock("tinyglobby", () => ({ glob: mocks.glob }));
 vi.mock("node:fs/promises", () => ({
 	access: mocks.access,
-	lstat: mocks.lstat,
-	readlink: mocks.readlink,
 }));
 
 afterEach(vi.clearAllMocks);
@@ -80,6 +73,20 @@ it("skips affected readmes matching ignoreGlobs", () => {
 	]);
 });
 
+it("resolves staged paths against the git root, not the cwd", () => {
+	// git prints paths relative to the repository root
+	mocks.execSync.mockReturnValue("core/pkg/package.json");
+	mocks.existsSync.mockImplementation(
+		(file: string) => file === mockGitRoot + "core/pkg/README.md",
+	);
+	const cwd = vi.spyOn(process, "cwd").mockReturnValue("/somewhere/else");
+
+	const readmes = module.findAffectedMarkdowns(mockGitRoot, {});
+
+	expect(readmes).toEqual([mockGitRoot + "core/pkg/README.md"]);
+	cwd.mockRestore();
+});
+
 it("matches files relative to the root against ignoreGlobs", () => {
 	const config = { ignoreGlobs: ["examples/**", "CHANGELOG.md"] };
 
@@ -101,7 +108,7 @@ it("matches files relative to the root against ignoreGlobs", () => {
 	);
 });
 
-it("treats bare directory ignoreGlobs like tinyglobby", () => {
+it("treats bare directory ignoreGlobs as directories", () => {
 	for (const glob of ["examples", "examples/"]) {
 		const config = { ignoreGlobs: [glob] };
 
@@ -122,35 +129,6 @@ it("treats bare directory ignoreGlobs like tinyglobby", () => {
 	}
 });
 
-it("passes ignoreGlobs to tinyglobby alongside node_modules", async () => {
-	mocks.glob.mockResolvedValue(["README.md", "core/pkg/README.md"]);
-
-	const paths = await module.getMarkdownPaths(mockGitRoot, {
-		ignoreGlobs: ["examples/**"],
-		onlyReadmes: true,
-	});
-
-	expect(mocks.glob).toHaveBeenCalledWith("**/README.md", {
-		cwd: mockGitRoot,
-		ignore: ["**/node_modules/**", "examples/**"],
-	});
-	expect(paths).toEqual([
-		mockGitRoot + "README.md",
-		mockGitRoot + "core/pkg/README.md",
-	]);
-});
-
-it("globs every markdown file when onlyReadmes is disabled", async () => {
-	mocks.glob.mockResolvedValue([]);
-
-	await module.getMarkdownPaths(mockGitRoot, {});
-
-	expect(mocks.glob).toHaveBeenCalledWith("**/*.md", {
-		cwd: mockGitRoot,
-		ignore: ["**/node_modules/**"],
-	});
-});
-
 it("successfully returns git root", () => {
 	const infoSpy = vi.spyOn(logger, "INFO");
 	mocks.execSync.mockReturnValue(mockGitRoot);
@@ -163,20 +141,4 @@ it("successfully returns git root", () => {
 it("throws an error when no root is found", () => {
 	mocks.execSync.mockReturnValue("");
 	expect(module.getGitRoot).toThrowError();
-});
-
-it("successfully resolves symbolic links for prettier", async () => {
-	mocks.isSymbolicLink.mockReturnValueOnce(false);
-	mocks.isSymbolicLink.mockReturnValueOnce(true);
-	mocks.readlink.mockReturnValueOnce("../../docs/auto-readme.md");
-	const input = [
-		"/Users/stephansama/Code/packages/README.md",
-		"/Users/stephansama/Code/packages/core/auto-readme/README.md",
-	];
-	const response = await module.getPrettierPaths(input);
-	const expected = [
-		"/Users/stephansama/Code/packages/README.md",
-		"/Users/stephansama/Code/packages/docs/auto-readme.md",
-	];
-	expect(response).toStrictEqual(expected);
 });

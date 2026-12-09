@@ -13,15 +13,19 @@ import {
 	loadSkillsLock,
 } from "./utilities";
 
+const quoteRegex = /^["']|["']$/g;
+
 export type ActionData = Awaited<ReturnType<typeof loadActionData>>;
 
+/**
+ * Look up `name=value` parameters of an action comment. Only exact names match
+ * (`path` does not match `pathname=`) and surrounding quotes are removed
+ */
 export function createFindParameter(parameterList: string[]) {
 	return function (parameterName: string) {
-		return parameterList
-			?.find((p) => p.startsWith(parameterName))
-			?.replace(parameterName + "=", "")
-			?.replaceAll('"', "")
-			?.replaceAll("_", " ");
+		const prefix = `${parameterName}=`;
+		const parameter = parameterList?.find((p) => p.startsWith(prefix));
+		return parameter?.slice(prefix.length).replaceAll(quoteRegex, "");
 	};
 }
 
@@ -51,7 +55,7 @@ export async function loadActionData(
 						? path.resolve(path.dirname(file), inputPath)
 						: path.dirname(file);
 					const pkgJson = await readPackageJSON(filename);
-					const catalogs = await loadCatalogs();
+					const catalogs = await loadCatalogs(path.dirname(file));
 					const mcp = action.parameters.includes("--skip-mcp")
 						? undefined
 						: await loadMcpServers(file);
@@ -74,7 +78,7 @@ export async function loadActionData(
 						? path.resolve(path.dirname(file), inputPath)
 						: path.dirname(file);
 					const pkgJson = await readPackageJSON(filename);
-					const catalogs = await loadCatalogs();
+					const catalogs = await loadCatalogs(path.dirname(file));
 					return {
 						action: action.action,
 						catalogs: catalogs,
@@ -91,7 +95,7 @@ export async function loadActionData(
 				}
 
 				case "WORKSPACE": {
-					const workspaces = await getPackages(process.cwd());
+					const workspaces = await getPackages(path.dirname(file));
 					const pnpmPath = path.resolve(root, "pnpm-workspace.yaml");
 					const isPnpm = fs.existsSync(pnpmPath);
 					return {
@@ -105,18 +109,22 @@ export async function loadActionData(
 
 				case "ZOD": {
 					if (action.format === "LIST") {
-						throw new Error("cannot display zod in list format");
+						throw new Error(
+							'ZOD-LIST is not supported, use <!-- ZOD path="./schema.ts" start --> to render a table',
+						);
 					}
 
 					const inputPath = find("path");
 					if (!inputPath) {
-						const error = `no path found for zod table at markdown file ${file}`;
+						const error = `ZOD marker is missing a path, for example <!-- ZOD path="./schema.ts" start -->`;
 						throw new Error(error);
 					}
 
 					const body = await zod2md({
 						entry: path.resolve(path.dirname(file), inputPath),
-						title: find("title") || "Zod Schema",
+						// underscores stand in for spaces in unquoted titles
+						title:
+							find("title")?.replaceAll("_", " ") || "Zod Schema",
 					});
 
 					return {
@@ -127,7 +135,9 @@ export async function loadActionData(
 				}
 
 				default: {
-					throw new Error("feature not yet implemented");
+					throw new Error(
+						`action ${(action as { action: string }).action} is not implemented`,
+					);
 				}
 			}
 		}),

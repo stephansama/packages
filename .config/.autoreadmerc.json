@@ -36,7 +36,7 @@
       }
     ]
   },
-  "enablePrettier": false,
+  "enablePrettier": true,
   "enableToc": true,
   "enableUsage": true,
   "removeScope": "@stephansama/",

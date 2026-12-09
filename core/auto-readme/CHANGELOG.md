@@ -1,5 +1,11 @@
 # @stephansama/auto-readme
 
+## 0.8.1
+
+### Patch Changes
+
+- 1bde6db: Leave the `ACTION` default cell empty when an input's `default` is an empty or whitespace-only string, instead of rendering empty backticks. The `LIST` format no longer prints `(default: ``)` for these inputs either.
+
 ## 0.8.0
 
 ### Minor Changes

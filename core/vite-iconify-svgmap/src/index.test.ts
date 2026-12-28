@@ -115,6 +115,41 @@ describe("generateSprite", () => {
 			svg.indexOf('id="astro"'),
 		);
 	});
+
+	it("embeds icons that reference their own ids as images", () => {
+		const body = `<path fill="url(#a)" d="M0 0h8v4H0z"/><defs><linearGradient id="a"><stop stop-color="#f00"/></linearGradient></defs>`;
+		const { svg } = generateSprite(
+			{
+				height: 4,
+				icons: { gradient: { body, left: 1, top: 2 } },
+				prefix: "test",
+				width: 8,
+			},
+			["gradient"],
+		);
+
+		expect(svg).toContain('<symbol id="gradient" viewBox="1 2 8 4">');
+		expect(svg).toContain('<image x="1" y="2" width="8" height="4"');
+		// nothing is left for the page to resolve
+		expect(svg).not.toContain("url(#");
+		expect(decodeURIComponent(svg)).toContain(body);
+	});
+
+	it.each([
+		["plain", `<path fill="currentColor" d="M0 0h8v8H0z"/>`],
+		[
+			"currentColor with a reference",
+			`<g clip-path="url(#a)"><path fill="currentColor" d="M0 0h8v8H0z"/></g><defs><clipPath id="a"><path d="M0 0h8v8H0z"/></clipPath></defs>`,
+		],
+	])("keeps %s icons as shapes", (_, body) => {
+		const { svg } = generateSprite(
+			{ icons: { icon: { body } }, prefix: "test" },
+			["icon"],
+		);
+
+		expect(svg).toContain('fill="currentColor"');
+		expect(svg).not.toContain("<image");
+	});
 });
 
 describe("static imports", () => {

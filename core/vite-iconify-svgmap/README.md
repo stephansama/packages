@@ -159,7 +159,7 @@ const href = getIcon(entry.data.iconPack, entry.data.icon);
 `/_iconify/<pack>.svg?v=<build>#<icon>`. The sprite is written after all pages
 have rendered.
 
-> [!NOTE]
+> \[!NOTE]
 > `getIcon` icons must be rendered during the build, in the same process or
 > one of its worker threads (static astro sites and prerendered sveltekit
 > pages). Icons first requested at runtime by an on demand rendered route, or
@@ -222,5 +222,9 @@ Nothing is written to the file system until the final output:
   server
 - static imports are emitted as vite assets, so they are hashed and moved to
   the output like any other asset
+- icons that reference their own ids (gradients, clip paths, masks) are embedded
+  in the sprite as images, since safari and firefox can't resolve those ids
+  through an external `<use>`. icons that also use `currentColor` are not
+  embedded, an image can't inherit it
 - `getIcon` usage is kept in an in memory registry and flushed once by
   `writeSprites`

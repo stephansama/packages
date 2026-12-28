@@ -6,8 +6,8 @@ import { replaceIDs } from "@iconify/utils/lib/svg/id";
 
 const html = String.raw;
 
-/** A gradient, clip path, mask or shape the icon references by id */
-const LOCAL_REFERENCE_REGEX = /url\(\s*["']?#|href=["']#/;
+/** A gradient, clip path or mask. Shapes reused through `<use>` do draw */
+const LOCAL_REFERENCE_REGEX = /url\(\s*["']?#/;
 
 export interface Sprite {
 	/** Requested icons that do not exist in the collection */
@@ -43,16 +43,22 @@ export function generateSprite(
 
 	return {
 		missing,
-		svg: html`<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+		// some icons use `xlink:href`, undeclared it makes the sprite invalid
+		svg: html`<svg
+			xmlns="http://www.w3.org/2000/svg"
+			xmlns:xlink="http://www.w3.org/1999/xlink"
+			style="display:none"
+		>
 			${symbols}
 		</svg>`,
 	};
 }
 
 /**
- * Safari and firefox look up `url(#id)` in the page instead of the external
- * sprite, so gradients come out blank. An image is a document of its own, where
- * the ids do resolve
+ * Safari looks up `url(#id)` in the page instead of the external sprite, and
+ * firefox doesn't resolve it inside the sprite's `display:none` root, so
+ * gradients come out blank. An image is a document of its own, where the ids do
+ * resolve
  */
 function embedAsImage(body: string, viewBox: string) {
 	const [x, y, width, height] = viewBox.split(" ");

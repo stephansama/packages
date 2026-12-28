@@ -141,13 +141,17 @@ describe("generateSprite", () => {
 			"currentColor with a reference",
 			`<g clip-path="url(#a)"><path fill="currentColor" d="M0 0h8v8H0z"/></g><defs><clipPath id="a"><path d="M0 0h8v8H0z"/></clipPath></defs>`,
 		],
+		[
+			"reused shape",
+			`<defs><path id="a" d="M0 0h8v8H0z"/></defs><use xlink:href="#a" fill="#f00"/>`,
+		],
 	])("keeps %s icons as shapes", (_, body) => {
 		const { svg } = generateSprite(
 			{ icons: { icon: { body } }, prefix: "test" },
 			["icon"],
 		);
 
-		expect(svg).toContain('fill="currentColor"');
+		expect(svg).toContain('xmlns:xlink="http://www.w3.org/1999/xlink"');
 		expect(svg).not.toContain("<image");
 	});
 });

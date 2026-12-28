@@ -222,9 +222,10 @@ Nothing is written to the file system until the final output:
   server
 - static imports are emitted as vite assets, so they are hashed and moved to
   the output like any other asset
-- icons with gradients, clip paths or masks are embedded in the sprite as `data:`
-  images, since safari and firefox can't resolve their ids through an external
-  `<use>`. icons that also use `currentColor` are not embedded, an image can't
-  inherit it. with a content security policy, `img-src` has to allow `data:`
+- icons with gradients, clip paths, masks or animations are embedded in the
+  sprite as `data:` images, since browsers can't draw or animate all of them
+  through an external `<use>`. icons that also use `currentColor` are not
+  embedded, an image can't inherit it. with a content security policy, `img-src`
+  has to allow `data:`
 - `getIcon` usage is kept in an in memory registry and flushed once by
   `writeSprites`

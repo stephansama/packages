@@ -6,8 +6,11 @@ import { replaceIDs } from "@iconify/utils/lib/svg/id";
 
 const html = String.raw;
 
-/** A gradient, clip path or mask. Shapes reused through `<use>` do draw */
-const LOCAL_REFERENCE_REGEX = /url\(\s*["']?#/;
+/**
+ * What an external `<use>` can't draw everywhere: gradients, clip paths and
+ * masks (`url(#id)`), and animations. Shapes reused through `<use>` do draw
+ */
+const NEEDS_DOCUMENT_REGEX = /url\(\s*["']?#|<(?:animate|set)/;
 
 export interface Sprite {
 	/** Requested icons that do not exist in the collection */
@@ -33,7 +36,7 @@ export function generateSprite(
 		const { attributes, body } = iconToSVG(data);
 		// an image can't inherit `currentColor`, so those icons stay as is
 		const content =
-			LOCAL_REFERENCE_REGEX.test(body) && !body.includes("currentColor")
+			NEEDS_DOCUMENT_REGEX.test(body) && !body.includes("currentColor")
 				? embedAsImage(body, attributes.viewBox)
 				: replaceIDs(body, (id) => `${icon}-${id}`);
 		symbols += html`<symbol id="${icon}" viewBox="${attributes.viewBox}">
@@ -57,8 +60,8 @@ export function generateSprite(
 /**
  * Safari looks up `url(#id)` in the page instead of the external sprite, and
  * firefox doesn't resolve it inside the sprite's `display:none` root, so
- * gradients come out blank. An image is a document of its own, where the ids do
- * resolve
+ * gradients come out blank. Neither runs animations in an external sprite. An
+ * image is a document of its own, where both work
  */
 function embedAsImage(body: string, viewBox: string) {
 	const [x, y, width, height] = viewBox.split(" ");

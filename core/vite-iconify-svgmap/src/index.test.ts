@@ -135,6 +135,20 @@ describe("generateSprite", () => {
 		expect(decodeURIComponent(svg)).toContain(body);
 	});
 
+	it.each(["animate", "animateMotion", "animateTransform", "set"])(
+		"embeds icons with <%s> as images",
+		(tag) => {
+			const body = `<path fill="#f00" d="M0 0h8v8H0z"><${tag} dur="1s"/></path>`;
+			const { svg } = generateSprite(
+				{ icons: { icon: { body } }, prefix: "test" },
+				["icon"],
+			);
+
+			expect(svg).toContain("<image");
+			expect(decodeURIComponent(svg)).toContain(body);
+		},
+	);
+
 	it.each([
 		["plain", `<path fill="currentColor" d="M0 0h8v8H0z"/>`],
 		[

@@ -9,7 +9,7 @@ import pkg from "../package.json";
 import iconifySvgmap, { writeSprites } from "./index";
 import { getState, NAME_REGEX } from "./state";
 
-const EMPTY_SPRITE = `<svg xmlns="http://www.w3.org/2000/svg" style="display:none"></svg>`;
+const EMPTY_SPRITE = `<svg xmlns="http://www.w3.org/2000/svg"></svg>`;
 const JSON_EXTENSION_REGEX = /\.json$/;
 
 /**

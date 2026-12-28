@@ -6,6 +6,12 @@ import { replaceIDs } from "@iconify/utils/lib/svg/id";
 
 const html = String.raw;
 
+/**
+ * What an external `<use>` can't draw everywhere: gradients, clip paths and
+ * masks (`url(#id)`), and animations. Shapes reused through `<use>` do draw
+ */
+const NEEDS_DOCUMENT_REGEX = /url\(\s*["']?#|<(?:animate|set)/;
+
 export interface Sprite {
 	/** Requested icons that do not exist in the collection */
 	missing: string[];
@@ -28,16 +34,37 @@ export function generateSprite(
 		}
 
 		const { attributes, body } = iconToSVG(data);
-		const scopedBody = replaceIDs(body, (id) => `${icon}-${id}`);
+		// an image can't inherit `currentColor`, so those icons stay as is
+		const content =
+			NEEDS_DOCUMENT_REGEX.test(body) && !body.includes("currentColor")
+				? embedAsImage(body, attributes.viewBox)
+				: replaceIDs(body, (id) => `${icon}-${id}`);
 		symbols += html`<symbol id="${icon}" viewBox="${attributes.viewBox}">
-			${scopedBody}
+			${content}
 		</symbol>`;
 	}
 
 	return {
 		missing,
-		svg: html`<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+		// some icons use `xlink:href`, undeclared it makes the sprite invalid.
+		// don't hide the root: firefox then drops gradients, clip paths and masks
+		svg: html`<svg
+			xmlns="http://www.w3.org/2000/svg"
+			xmlns:xlink="http://www.w3.org/1999/xlink"
+		>
 			${symbols}
 		</svg>`,
 	};
+}
+
+/**
+ * Safari looks up `url(#id)` in the page instead of the external sprite, so
+ * gradients come out blank, and neither safari nor firefox runs a sprite's
+ * animations. An image is a document of its own, where both work
+ */
+function embedAsImage(body: string, viewBox: string) {
+	const [x, y, width, height] = viewBox.split(" ");
+	// untagged so prettier doesn't format them, whitespace would be encoded too
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}" height="${height}" viewBox="${viewBox}">${body}</svg>`;
+	return `<image x="${x}" y="${y}" width="${width}" height="${height}" href="data:image/svg+xml,${encodeURIComponent(svg)}"/>`;
 }

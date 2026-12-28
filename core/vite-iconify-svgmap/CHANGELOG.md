@@ -1,5 +1,11 @@
 # @stephansama/vite-iconify-svgmap
 
+## 0.2.2
+
+### Patch Changes
+
+- cac324c: fix icons with gradients, clip paths or masks rendering blank in safari and firefox, and animated icons not animating, by embedding them in the sprite as `data:` images. sites with a content security policy need `data:` in `img-src`. sprites are no longer `display:none`, which broke gradients, clip paths and masks in firefox, and declare the `xlink` namespace, so icons using `xlink:href` no longer make them invalid
+
 ## 0.2.1
 
 ### Patch Changes

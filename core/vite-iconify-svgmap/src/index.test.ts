@@ -109,6 +109,8 @@ describe("generateSprite", () => {
 		]);
 
 		expect(missing).toEqual(["not-an-icon"]);
+		// firefox drops gradients, clip paths and masks from a hidden sprite
+		expect(svg).not.toContain("display:none");
 		expect(svg.match(/<symbol /g)).toHaveLength(2);
 		expect(svg).toContain('<symbol id="astro" viewBox=');
 		expect(svg.indexOf('id="alpinejs"')).toBeLessThan(

@@ -46,11 +46,11 @@ export function generateSprite(
 
 	return {
 		missing,
-		// some icons use `xlink:href`, undeclared it makes the sprite invalid
+		// some icons use `xlink:href`, undeclared it makes the sprite invalid.
+		// don't hide the root: firefox then drops gradients, clip paths and masks
 		svg: html`<svg
 			xmlns="http://www.w3.org/2000/svg"
 			xmlns:xlink="http://www.w3.org/1999/xlink"
-			style="display:none"
 		>
 			${symbols}
 		</svg>`,
@@ -58,10 +58,9 @@ export function generateSprite(
 }
 
 /**
- * Safari looks up `url(#id)` in the page instead of the external sprite, and
- * firefox doesn't resolve it inside the sprite's `display:none` root, so
- * gradients come out blank. Neither runs animations in an external sprite. An
- * image is a document of its own, where both work
+ * Safari looks up `url(#id)` in the page instead of the external sprite, so
+ * gradients come out blank, and neither safari nor firefox runs a sprite's
+ * animations. An image is a document of its own, where both work
  */
 function embedAsImage(body: string, viewBox: string) {
 	const [x, y, width, height] = viewBox.split(" ");
